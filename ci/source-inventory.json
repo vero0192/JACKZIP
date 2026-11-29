@@ -589,8 +589,8 @@
     },
     {
       "path": "server/location-adapter.mjs",
-      "sha256": "78a873867928c28ab5ecc49625b2b1e82de67302bb96b9cea6a65829da630bff",
-      "bytes": 4401
+      "sha256": "4f6ef033685bf71f1d86d1b0f9e3b7883f9098eb4bfed3164df6a7c97d958f21",
+      "bytes": 4399
     },
     {
       "path": "server/migrations/001-local.sql",

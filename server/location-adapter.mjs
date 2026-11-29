@@ -89,5 +89,3 @@ export async function fetchPostalLocations({zips,signal,onProgress}={}){
   await Promise.all(Array.from({length:count},()=>worker()));
   return {map,missing,failed,provider:"Zippopotam.us",source:"GeoNames postal-code data via Zippopotam.us"};
 }
-
-
