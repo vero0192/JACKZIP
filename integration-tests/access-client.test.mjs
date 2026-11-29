@@ -27,5 +27,52 @@ test('release drift is not missing geography',async t=>{const e=await env(t);awa
 test('provider failures preserved for retry; not fabricated estimates',async t=>{const e=await env(t);await e.login();const r=await protectedData(e.access).fetchIncomeRows({zips:['99998']});assert.equal(r.map.size,0);assert.deepEqual(r.failed[0].zips,['99998']);assert.equal(e.access.active(),true)});
 test('generation rejects delayed response after explicit lock',async t=>{let release;let started;const ready=new Promise(r=>started=r);const e=await env(t,{transport:async(url,opts)=>{started();await new Promise(r=>release=r);return fixtureTransport(url,opts)}});await e.login();const work=protectedData(e.access).fetchIncomeRows({zips:['03076']});const result=assert.rejects(work);await ready;e.access.lock('OFFLINE');release();await result;assert.equal(e.access.active(),false)});
 test('identical authorized role data, unchanged canonical contract',async t=>{const e=await env(t);const rows=[];for(const role of ['ADMIN','VIP','GUEST']){await e.login(role);const r=await protectedData(e.access).fetchIncomeRows({zips:['03076','10001']});rows.push([...r.map]);await e.access.logout()}assert.deepEqual(rows[0],rows[1]);assert.deepEqual(rows[1],rows[2])});
-test('Failed sign-out intent survives controller recreation; retry confirms server logout',async t=>{const e=await env(t);const c=e.client();await c.bootstrap();const login=await c.login('GUEST',e.proof({role:'GUEST',csrfToken:c.csrf}));assert.equal(login.status,200);let pending=false,online=true;const logoutIntent={get:()=>pending,set:v=>pending=v};const fetcher=async(path,opts)=>{if(!online)throw Error('offline');const r=await c.request(path.replace('/api/v1',''),{method:opts.method,body:opts.body?JSON.parse(opts.body):{},csrfOverride:opts.headers['X-JZ-CSRF']});return new Response(JSON.stringify(r.data),{status:r.status})};const make=()=>createAccess({fetcher,online:()=>online,logoutIntent});const a=make();await a.refresh();assert.equal(a.active(),true);online=false;await a.logout();assert.equal(pending,true);online=true;const reload=make();await reload.refresh();assert.equal(reload.active(),false);assert.equal(reload.logoutPending,true);await reload.logout();assert.equal(pending,false);await reload.refresh();assert.equal(reload.active(),false)});
+test('Failed sign-out intent survives controller recreation; retry confirms server logout',async t=>{const e=await env(t);const c=e.client();await c.bootstrap();const login=await c.login('GUEST',e.proof({role:'GUEST',csrfToken:c.csrf}));assert.equal(login.status,200);let pending=false,online=true;const logoutIntent={get:()=>pending,set:v=>pending=v};const fetcher=async(path,opts)=>{if(!online)throw Error('offline');const r=await c.request(path.replace('/api/v1',''),{method:opts.method,body:opts.body?JSON.parse(opts.body):{},csrfOverride:opts.headers['X-JZ-CSRF']});return new Response(JSON.stringify(r.data),{status:r.status})};const make=()=>createAccess({fetcher,online:()=>online,logoutIntent});const a=make();await a.refresh();assert.equal(a.active(),true);online=false;await a.logout();assert.match(pending,/^[a-f0-9]{64}$/);assert.notEqual(pending,c.csrf);online=true;const reload=make();await reload.refresh();assert.equal(reload.active(),false);assert.equal(reload.logoutPending,true);await reload.logout();assert.equal(pending,false);await reload.refresh();assert.equal(reload.active(),false)});
 test('Pending request resolving after local abort cannot publish results',async t=>{const e=await env(t);await e.login();const parent=new AbortController();let release;const a=createAccess({online:()=>true,fetcher:async(path,opts)=>{if(path==='/api/v1/session')return new Response(JSON.stringify({state:'active',role:'ADMIN',principalId:'fixture',displayName:'Synthetic',issuedAt:START,serverNow:START,sessionExpiresAt:START+100000,capabilities:{workspace:true,enrich:true,copy:true,export:true},csrfToken:'synthetic'}));await new Promise(r=>release=r);return new Response(JSON.stringify({authorized:true}))}});await a.refresh();const work=a.protectedPost('/session/authorize-action',{action:'copy'},{signal:parent.signal});const result=assert.rejects(work,x=>x.name==='AbortError');parent.abort();release();await result;assert.equal(a.active(),true)});
+
+test('Sign-out from an older tab cannot revoke a replacement session', async t => {
+ const e = await env(t);
+ await e.login('GUEST');
+ const other = e.client();
+ await other.bootstrap();
+ const login = await other.request('/auth/vip', {body: {username: 'FixtureVIP', password: e.secret}});
+ assert.equal(login.status, 200);
+ for (const [name, value] of other.jar) e.jar.set(name, value);
+
+ await e.access.logout();
+ assert.equal(e.access.active(), false);
+ assert.equal(e.access.logoutPending, false);
+ assert.match(e.access.snapshot().reason, /browser session changed/);
+ assert.equal((await other.bootstrap()).data.role, 'VIP');
+ assert.equal(e.requests.some(({path}) => path.endsWith('/session/logout')), false);
+ await e.access.refresh();
+ assert.equal(e.access.active(), false);
+ await e.access.refresh({explicit: true});
+ assert.equal(e.access.snapshot().role, 'VIP');
+});
+
+test('Reloaded sign-out retry checks the original binding and preserves a newer session', async t => {
+ const e = await env(t);
+ const original = e.client();
+ const other = e.client();
+ await original.bootstrap();
+ await other.bootstrap();
+ const old = await original.login('GUEST', e.proof({role: 'GUEST', csrfToken: original.csrf}));
+ const replacement = await other.request('/auth/vip', {body: {username: 'FixtureVIP', password: e.secret}});
+ assert.equal(old.status, 200);
+ assert.equal(replacement.status, 200);
+ assert.notEqual(old.data.logoutBinding, replacement.data.logoutBinding);
+ assert.notEqual(old.data.logoutBinding, old.data.csrfToken);
+
+ let pending = old.data.logoutBinding;
+ const access = createAccess({online: () => true, logoutIntent: {get: () => pending, set: value => { pending = value; }},
+  fetcher: async (path, init) => {
+   assert.equal(path, '/api/v1/session');
+   const {data, status} = await other.request('/session', {method: init.method});
+   return Response.json(data, {status});
+  }});
+ await access.logout();
+ assert.equal(pending, false);
+ assert.equal(access.active(), false);
+ assert.equal((await other.bootstrap()).data.role, 'VIP');
+});

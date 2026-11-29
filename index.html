@@ -115,14 +115,14 @@
 
       <section class="telemetry" aria-labelledby="flowTitle">
         <div class="section-head"><div><span class="eyebrow">LIVE PIPELINE</span><h2 id="flowTitle">FROM MESS TO RESULTS.</h2></div><span id="flowLive" class="section-note">READY</span></div>
-        <div class="flow-steps" id="flowSteps">
+        <div class="flow-steps" id="flowSteps" role="region" aria-label="Analysis progress" tabindex="0">
           <article data-step="extract"><span>01</span><b>READ</b><small>structure + candidates</small><i></i></article>
           <article data-step="match"><span>02</span><b>VERIFY</b><small>postal + context</small><i></i></article>
           <article data-step="analyze"><span>03</span><b>ACS</b><small>2024 B19013</small><i></i></article>
           <article data-step="rank"><span>04</span><b>RANK</b><small>organized results</small><i></i></article>
           <article data-step="done"><span>05</span><b>DONE</b><small>views + export</small><i></i></article>
         </div>
-        <div class="summary-grid" id="summaryGrid">
+        <div class="summary-grid" id="summaryGrid" role="region" aria-label="Analysis summary" tabindex="0">
           <div><small>OCCURRENCES</small><strong id="metricOccurrences">0</strong></div><div><small>UNIQUE ZIPs</small><strong id="metricUnique">0</strong></div><div><small>REVIEW</small><strong id="metricReview">0</strong></div><div><small>RANGES</small><strong id="metricRanges">0</strong></div><div><small>CONFLICTS</small><strong id="metricConflicts">0</strong></div>
         </div>
       </section>

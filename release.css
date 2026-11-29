@@ -8,6 +8,7 @@
 .command-nav{display:flex;gap:4px;overflow:auto;position:sticky;top:76px;z-index:35;background:#111315;border:1px solid #27313a;border-radius:12px;padding:8px;margin:8px 0}
 .command-nav button{background:transparent;border:0;color:#b5beb8;padding:12px;font:600 12px var(--mono);white-space:nowrap;min-height:44px}
 .command-nav button:hover,.command-nav button:focus-visible{color:var(--acid);background:#20262a}
+#flowSteps:focus-visible,#summaryGrid:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
 .command-nav button.active{color:var(--acid);background:#20262a}
 .map-note,.area-note{font:400 13px/1.6 var(--sans);color:#b3bbb5}
 #mapView{background:#0b0f12;border:1px solid #27313a;padding:16px;border-radius:16px}

@@ -5,10 +5,14 @@ export class AccessFault extends Error{
 const authorityErrors=new Set(['SESSION_REQUIRED','SESSION_EXPIRED','TRIAL_EXPIRED','CSRF_DENIED','ORIGIN_DENIED','AUTH_DENIED']);
 const roles=new Set(['ADMIN','VIP','GUEST']);
 const clock=()=>performance.now();
-// Non-secret, tab-local sign-out intent only. If storage is blocked, fail closed in memory.
-const pendingStorage={get(){try{return globalThis.sessionStorage?.getItem('jz-signout-pending')==='1'}catch{return false}},set(v){try{if(v)globalThis.sessionStorage?.setItem('jz-signout-pending','1');else globalThis.sessionStorage?.removeItem('jz-signout-pending')}catch{}}};
+const bindingPattern=/^[a-f0-9]{64}$/;
+// This binding distinguishes sessions across tabs. It cannot authenticate a request.
+const pendingStorage={
+ get(){try{const v=globalThis.sessionStorage?.getItem('jz-signout-pending');return v==='1'||(bindingPattern.test(v)?v:false)}catch{return false}},
+ set(v){try{if(v)globalThis.sessionStorage?.setItem('jz-signout-pending',v===true?'1':v);else globalThis.sessionStorage?.removeItem('jz-signout-pending')}catch{}}
+};
 export function createAccess({fetcher=(...a)=>fetch(...a),mono=clock,wall=Date.now,online=()=>navigator.onLine,notify=()=>{},logoutIntent=pendingStorage,navigate=url=>location.assign(url)}={}){
- let guestVerified=false,session=null,deadline=null,generation=0,phase='checking',reason='CHECKING SESSION',csrf=null,flight=null,authBusy=false,logoutPending=logoutIntent.get(),warningSet=new Set(),warningKey='',controllers=new Set();
+ let guestVerified=false,session=null,deadline=null,generation=0,phase='checking',reason='CHECKING SESSION',csrf=null,flight=null,authBusy=false,logoutPending=logoutIntent.get(),sessionChanged=false,warningSet=new Set(),warningKey='',controllers=new Set();
  const snapshot=()=>({phase,reason,guestVerified,role:session?.role??null,principalId:session?.principalId??null,displayName:session?.displayName??'',generation,authBusy,remaining:session?.role==='GUEST'&&deadline?Math.max(0,Math.ceil(left()/1000)):null,trialExpiresAt:session?.trialExpiresAt??null});
  const emit=(warning=null)=>notify(snapshot(),warning);
  function pending(v){logoutPending=v;logoutIntent.set(v)}
@@ -27,11 +31,40 @@ export function createAccess({fetcher=(...a)=>fetch(...a),mono=clock,wall=Date.n
   const key=d.principalId+':'+d.trialExpiresAt;if(warningKey!==key){warningSet=new Set();warningKey=key}
   session=d;guestVerified=false;csrf=d.csrfToken;deadline={duration,mono:mono(),wall:wall()};phase='active';reason='ACCESS VERIFIED';tick();return snapshot();
  }
- async function refresh(){if(flight){const g=generation;await flight;if(g!==generation||phase!=="active"&&!csrf)return refresh();return snapshot()}if(authBusy)return snapshot();if(logoutPending){lock('LOGOUT_PENDING','Sign-out not confirmed. Retry sign-out.');return snapshot()}if(!online()){lock('OFFLINE','OFFLINE — reconnect to verify access.');return snapshot()}const g=generation;flight=(async()=>{try{const r=await raw('/session');if(g!==generation)return snapshot();return accept(r)}catch(e){if(g===generation)lock(e.code,'Unable to verify access. Reconnect or retry.');return snapshot()}finally{flight=null}})();return flight}
- async function login(role,credentials={},proofProvider){if(authBusy||logoutPending)throw new AccessFault('BUSY','Complete the current access action.');if(flight)await flight;if(authBusy||logoutPending)throw new AccessFault('BUSY');if(!online())throw new AccessFault('OFFLINE');if(!csrf){await refresh();if(authBusy||logoutPending)throw new AccessFault("BUSY");if(!csrf)throw new AccessFault('ACCESS_REQUIRED','Cannot verify access. Retry.')}
+ async function refresh({explicit=false}={}){if(sessionChanged&&!explicit)return snapshot();if(explicit)sessionChanged=false;if(flight){const g=generation;await flight;if(g!==generation||phase!=="active"&&!csrf)return refresh();return snapshot()}if(authBusy)return snapshot();if(logoutPending){lock('LOGOUT_PENDING','Sign-out not confirmed. Retry sign-out.');return snapshot()}if(!online()){lock('OFFLINE','OFFLINE — reconnect to verify access.');return snapshot()}const g=generation;flight=(async()=>{try{const r=await raw('/session');if(g!==generation)return snapshot();return accept(r)}catch(e){if(g===generation)lock(e.code,'Unable to verify access. Reconnect or retry.');return snapshot()}finally{flight=null}})();return flight}
+ async function login(role,credentials={},proofProvider){if(authBusy||logoutPending)throw new AccessFault('BUSY','Complete the current access action.');if(flight)await flight;if(authBusy||logoutPending)throw new AccessFault('BUSY');if(!online())throw new AccessFault('OFFLINE');if(!csrf){await refresh({explicit:true});if(authBusy||logoutPending)throw new AccessFault("BUSY");if(!csrf)throw new AccessFault('ACCESS_REQUIRED','Cannot verify access. Retry.')}
   authBusy=true;const g=generation,token=csrf;emit();try{let result;if(role==='VIP')result=await raw('/auth/vip',{username:credentials.username,password:credentials.password},{token});else if(role==='ADMIN'||role==='GUEST'){if(typeof proofProvider!=='function'){if(role==='GUEST'&&guestVerified){result=await raw('/guest/activate',{start:true},{token});}else{const r=await raw(role==='ADMIN'?'/auth/admin/start':'/auth/oidc/start',role==='ADMIN'?{}:{role},{token});if(g!==generation||!online())throw new AccessFault('STALE_ACCESS');let u;try{u=new URL(r.data.redirect)}catch{throw new AccessFault('IDENTITY_NOT_CONFIGURED')}if(u.protocol!=='https:'||u.username||u.password||u.hash)throw new AccessFault('SESSION_SCHEMA');navigate(u.href);return snapshot();}}else{const proof=await proofProvider({role,csrfToken:token});if(g!==generation||!online())throw new AccessFault('STALE_ACCESS');result=await raw(role==='ADMIN'?'/auth/admin/complete':'/guest/start',role==='ADMIN'?{proof}:{proof,start:true},{token});}}else throw new AccessFault('INVALID_ROLE');if(g!==generation||!online())throw new AccessFault('STALE_ACCESS');if(result.data?.state!=='active'||result.data.role!==role)throw new AccessFault('SESSION_SCHEMA');return accept(result)}catch(e){if(g===generation){if(e.code==='TRIAL_EXPIRED')lock(e.code,'TRIAL SESSION COMPLETE');else if(e.code==='CSRF_DENIED'||e.code==='NETWORK'||e.name==='AbortError'||e.code==='SESSION_SCHEMA')lock(e.code,'Access verification interrupted. Retry.');}throw e}finally{authBusy=false;emit()}}
- async function logout(){if(authBusy)return;authBusy=true;pending(true);lock('LOGOUT_PENDING','Signing out…');try{if(flight)await flight;const r=await raw('/session');if(r.data.state!=='active'){pending(false);return}await raw('/session/logout',{}, {token:r.data.csrfToken});pending(false);reason='SIGNED OUT'}catch{reason='Sign-out not confirmed. Retry sign-out.'}finally{authBusy=false;emit();if(!logoutPending)await refresh()}}
+ async function logout(){
+  if(authBusy)return;
+  const target=logoutPending||(bindingPattern.test(session?.logoutBinding)?session.logoutBinding:false);
+  const currentCsrf=logoutPending?null:session?.csrfToken;
+  authBusy=true;
+  pending(target||true);
+  lock('LOGOUT_PENDING','Signing out…');
+  try{
+   if(flight)await flight;
+   const {data}=await raw('/session');
+   if(!['active','anonymous','expired'].includes(data.state))throw new AccessFault('SESSION_SCHEMA');
+   if(data.state==='active'){
+    const sameSession=typeof target==='string'?target===data.logoutBinding:currentCsrf&&currentCsrf===data.csrfToken;
+    if(!sameSession){
+     sessionChanged=true;
+     pending(false);
+     reason='The browser session changed. Check access to continue.';
+     return;
+    }
+    await raw('/session/logout',{}, {token:data.csrfToken});
+   }
+   pending(false);
+   reason='SIGNED OUT';
+  }catch{reason='Sign-out not confirmed. Retry sign-out.'}
+  finally{
+   authBusy=false;
+   emit();
+   if(!logoutPending&&!sessionChanged)await refresh();
+  }
+ }
  async function protectedPost(path,body,{signal,generation:g=capture()}={}){assertCurrent(g);try{const r=await raw(path,body,{signal});assertCurrent(g);return r.data}catch(e){if(g===generation&&(authorityErrors.has(e.code)||e.code==='NETWORK'||(!signal?.aborted&&e.name==='AbortError')))lock(e.code,e.code==='TRIAL_EXPIRED'?'TRIAL SESSION COMPLETE':'Access verification interrupted. Reconnect or sign in.');throw e}}
  async function authorize(action,g=capture()){const d=await protectedPost('/session/authorize-action',{action},{generation:g});if(d.authorized!==true)throw new AccessFault('ACTION_DENIED');assertCurrent(g);return g}
- return {snapshot,active,capture,assertCurrent,tick,refresh,login,logout,lock,protectedPost,authorize,get logoutPending(){return logoutPending}};
+ return {snapshot,active,capture,assertCurrent,tick,refresh,login,logout,lock,protectedPost,authorize,get logoutPending(){return Boolean(logoutPending)}};
 }

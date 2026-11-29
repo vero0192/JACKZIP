@@ -152,7 +152,7 @@ $('#accessVip').addEventListener('click',()=>{$('#accessVipForm').hidden=false;$
 $('#accessGuest').addEventListener('click',()=>{$('#accessGuestConfirm').hidden=false;$('#accessVipForm').hidden=true;$('#accessPassword').value='';$('#accessVip').setAttribute('aria-expanded','false');$('#accessGuest').setAttribute('aria-expanded','true');$('#accessGuestStart').focus()});
 $('#accessVipForm').addEventListener('submit',e=>{e.preventDefault();const credentials={username:$('#accessUsername').value,password:$('#accessPassword').value};$('#accessPassword').value='';loginRole('VIP',credentials)});
 $('#accessGuestStart').addEventListener('click',()=>loginRole('GUEST'));
-$('#accessRetry').addEventListener('click',()=>access.refresh());
+$('#accessRetry').addEventListener('click',()=>access.refresh({explicit:true}));
 async function signOut(){clearWorkspace();workspaceOwner=null;await access.logout()}
 $('#accessAccount').addEventListener('click',signOut);$('#accessLogoutRetry').addEventListener('click',signOut);
 function updateNetwork(){const online=navigator.onLine;$('#networkStatus').textContent=online?'NETWORK AVAILABLE':'OFFLINE — ACCESS LOCKED';if(!state.busy)els.connection.textContent=online?'READY':'OFFLINE';if(!online)access.lock('OFFLINE','OFFLINE — reconnect to verify access.');else access.refresh()}

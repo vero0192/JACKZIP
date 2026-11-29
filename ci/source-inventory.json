@@ -79,13 +79,13 @@
     },
     {
       "path": "access.js",
-      "sha256": "dfbc17786dc58f367c78409e8ea5a5f5bbd4e05d6d310051f237cb5a95723422",
-      "bytes": 9568
+      "sha256": "7bdd4d0f592277387b7d0906a2a40bcddf3529d67bdfb67d855a43b37099cb46",
+      "bytes": 10420
     },
     {
       "path": "app.js",
-      "sha256": "8695f90575b16e3c841875c2a584349d1be5510cba91a0ae58e73ad7bbae3508",
-      "bytes": 47699
+      "sha256": "20ebcf2b4c714ed657994a5a628eececbf6c49d1230ce3f0d732cf26ee76355c",
+      "bytes": 47714
     },
     {
       "path": "apple-touch-icon.png",
@@ -409,13 +409,13 @@
     },
     {
       "path": "index.html",
-      "sha256": "36bc1897312c2082c93f032bf9fd9cb5374c186931c4d8ed3ec9b2e3c801906c",
-      "bytes": 16693
+      "sha256": "03bc43c7ff51d7966a49e0edda45e2830ee347fd9f4ac610e0cc0a10235f1196",
+      "bytes": 16808
     },
     {
       "path": "integration-tests/access-client.test.mjs",
-      "sha256": "13c6134165df05d57a4e7f3efb97e0bdb18b1a939caa419ea03012dd2be4a2f8",
-      "bytes": 9584
+      "sha256": "2cf1b156fb34ba48565a6e4da03c25cf83326c44a57d35739e9627a93c59411d",
+      "bytes": 11688
     },
     {
       "path": "integration-tests/browser-access.py",
@@ -529,8 +529,8 @@
     },
     {
       "path": "release.css",
-      "sha256": "0c35bfb70d87d1c26e2682dd4dfeb05e61525d268bddb3c4178fb7b417f0e26b",
-      "bytes": 12439
+      "sha256": "925e457cd5befde8082c5e70273f987e6561d1bd23ee44db0db93419473a5678",
+      "bytes": 12541
     },
     {
       "path": "request-tests.mjs",
@@ -664,8 +664,8 @@
     },
     {
       "path": "server/production/service.mjs",
-      "sha256": "79db478b21368313a0f55b0ebe38c50cc29eaa40e579e0933c35086af62de5a4",
-      "bytes": 17584
+      "sha256": "9fe312c0acf5e9620b05132b5c64629f288625c7db7c8a64a43cedb2003d90c3",
+      "bytes": 17623
     },
     {
       "path": "server/production/transport.mjs",
@@ -674,8 +674,8 @@
     },
     {
       "path": "server/service.mjs",
-      "sha256": "d0295ad649d33554cecb688b31c338c69f440bc9e739b98de5619ff465ed63a0",
-      "bytes": 14958
+      "sha256": "485a1465c33720c79abae077f580aa3383e37b416ef494eb50472c3fe083e4b5",
+      "bytes": 15001
     },
     {
       "path": "server/store.mjs",
