@@ -6,4 +6,11 @@ export async function boundedFetch(url,options,{fetcher=fetch,max=2_000_000,time
  const reader=r.body?.getReader();let size=0;const chunks=[];if(reader){try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw Error('Response too large')}chunks.push(value)}}finally{reader.releaseLock()}}
  return new Response(chunks.length?Buffer.concat(chunks):null,{status:r.status,headers:{'Content-Type':r.headers.get('content-type')||'application/json',...(r.headers.has('www-authenticate')?{'WWW-Authenticate':r.headers.get('www-authenticate')}:{})}})
 }
-export function geographicTransport(fetcher=fetch){return (url,options={})=>{if(!allowed(url)||options.method!=='GET')throw Error('Provider request denied');return boundedFetch(url,{method:'GET',headers:{Accept:'application/json'},signal:options.signal},{fetcher})}}
+export function geographicTransport(fetcher=fetch){
+ return (url,options={})=>{
+  if(!allowed(url)||options.method!=='GET')throw Error('Provider request denied');
+  // Census Reporter requires automated clients to identify their project.
+  const headers={Accept:'application/json','User-Agent':'JACKZIP (+https://vero0192.github.io/JACKZIP/)'};
+  return boundedFetch(url,{method:'GET',headers,signal:options.signal},{fetcher});
+ };
+}

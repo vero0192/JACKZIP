@@ -669,8 +669,8 @@
     },
     {
       "path": "server/production/transport.mjs",
-      "sha256": "c0d0854cb98263e93e6dec5c04e6f363127e0c83e4e0e679ee6dd067f1ffc20b",
-      "bytes": 1433
+      "sha256": "1593c8a727a90282a2992ea423740fd77ab1c3c4a8d2689a35309ef478421791",
+      "bytes": 1600
     },
     {
       "path": "server/service.mjs",
@@ -724,8 +724,8 @@
     },
     {
       "path": "tests-production/local.test.mjs",
-      "sha256": "012076757439274799c244bf733049ecf10758f6e9be35d80592349151290a83",
-      "bytes": 19368
+      "sha256": "360250dae3f32d7759e7a5d9445bbbd1ca10dd54840d2cc566b930ecd522998f",
+      "bytes": 19462
     },
     {
       "path": "tests-production/native-browser.py",
