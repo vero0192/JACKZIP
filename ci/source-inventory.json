@@ -709,8 +709,8 @@
     },
     {
       "path": "tests-production/dependencies.test.mjs",
-      "sha256": "01f6046e0450797b596c71fd739368689399b7590678311c51c0221594f216a0",
-      "bytes": 5218
+      "sha256": "561a6452e4049a9dac119d6130800c1b42940bd7e3ef03c6449b22f823df14de",
+      "bytes": 5254
     },
     {
       "path": "tests-production/fixtures.mjs",
