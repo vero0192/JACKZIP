@@ -219,8 +219,8 @@
     },
     {
       "path": "cert-tests/browser-cert.py",
-      "sha256": "8b93cdebeae68f6029cbf6a63dc972651da3297af361ea0d58044a1eeb58e8f3",
-      "bytes": 15738
+      "sha256": "30f97924eaa22819fc458fb2d6e42bcc5eb5e887acfc476ebf992c325352a5ce",
+      "bytes": 15839
     },
     {
       "path": "cert-tests/lifecycle.test.mjs",
@@ -529,8 +529,8 @@
     },
     {
       "path": "release.css",
-      "sha256": "925e457cd5befde8082c5e70273f987e6561d1bd23ee44db0db93419473a5678",
-      "bytes": 12541
+      "sha256": "335213ae3962f89fcbd00dbd284fba8870e97bba3fc71045a7ca32fb466d68f7",
+      "bytes": 12699
     },
     {
       "path": "request-tests.mjs",

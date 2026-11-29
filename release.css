@@ -20,6 +20,7 @@
 .rank-name strong{font-size:13px}.rank-name small,.rank-moe{font-size:11px;line-height:1.5}
 .view-tabs button,.result-actions button,.ghost-btn{min-height:44px}
 .view-tabs{flex-wrap:wrap}.view-tabs button{font-size:11px}
+.table-zip-link{appearance:none;min-height:44px;min-width:44px;padding:0 8px;border:1px solid #30383E;border-radius:8px;background:#161A1D;color:var(--cyan)}
 .field small{font-size:13px;line-height:1.6;color:#b2bbb5}.dossier-cell small{font-size:11px;color:#a4afa8}.dossier-cell strong{font-size:13px}
 .toast{max-width:calc(100vw - 24px);font-size:12px;line-height:1.4;border-radius:12px}
 .jax-stage:not([data-mode="extracting"]):not([data-mode="matching"]):not([data-mode="analyzing"]) .signal-orbit{animation:none}
