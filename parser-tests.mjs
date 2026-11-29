@@ -38,6 +38,17 @@ assert.equal(z('city,state,zip,order\nPelham,NH,,12345').ready.length,0);
 assert.equal(z('city,state,zip\nPelham,NH').ready.length,0);
 assert.deepEqual(z('"city","state","zip","order"\n"Pelham, district",NH,"03076",12345').ready.map(r=>r.zip),['03076']);
 assert.deepEqual(z('"city","state","zip","order"\n"A ""quoted"" place",NY,"00501",12345').ready.map(r=>r.zip),['00501']);
+const multilineCsv='notes,state,zip,order\r\n"Order note\r\n72910",NH,"03076-1234",12345\r\n"More ""notes""\r\nwith a comma,",NY,"00501",67890\r\nRegular,NH,03076,11111';
+const multiline=z(multilineCsv);
+assert.equal(multiline.rawInput,multilineCsv);
+assert.deepEqual(multiline.ready.map(r=>[r.zip,r.occurrences,r.lines]),[
+  ['03076',2,[2,3,6]],['00501',1,[4,5]]
+]);
+assert.deepEqual(multiline.occurrences.map(r=>r.line),[2,4,6]);
+assert.equal(multiline.occurrences[0].plus4,'1234');
+const malformed=z('notes,state,zip\nValid,NH,03076\n"Unclosed\n72910');
+assert.deepEqual(malformed.ready.map(r=>r.zip),['03076']);
+assert.equal(malformed.review[0].kind,'MALFORMED_DELIMITED_RECORD');
 assert.deepEqual(z('city\tstate\tzip\torder\nPelham\tNH\t03076\t12345').ready.map(r=>r.zip),['03076']);
 assert.deepEqual(z('city;state;zip;order\nPelham;NH;03076;12345').ready.map(r=>r.zip),['03076']);
 assert.deepEqual(z('city|state|zip|order\nPelham|NH|03076|12345').ready.map(r=>r.zip),['03076']);

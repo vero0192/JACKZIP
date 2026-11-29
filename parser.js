@@ -76,23 +76,39 @@ function detectStructures(text,lines){
   if(!out.size)out.add("MIXED");
   return [...out];
 }
-function splitDelimited(line,delimiter){
-  const cells=[];let value="",quoted=false;
-  for(let i=0;i<line.length;i++){
-    const char=line[i];
-    if(char==='"'){
-      if(quoted&&line[i+1]==='"'){value+='"';i++}else quoted=!quoted;
-    }else if(char===delimiter&&!quoted){cells.push(value.trim());value=""}
-    else value+=char;
+function readDelimitedRecord(lines,start,delimiter,multiline=false){
+  const cells=[];
+  let value="",quoted=false,atFieldStart=true,end=start;
+  for(;end<lines.length;end++){
+    const line=lines[end];
+    for(let i=0;i<line.length;i++){
+      const char=line[i];
+      if(quoted){
+        if(char==='"'&&line[i+1]==='"'){value+='"';i++}
+        else if(char==='"')quoted=false;
+        else value+=char;
+      }else if(char===delimiter){
+        cells.push(value.trim());value="";atFieldStart=true;
+      }else if(atFieldStart&&char==='"'){
+        quoted=true;atFieldStart=false;
+      }else{
+        value+=char;
+        if(!/\s/.test(char))atFieldStart=false;
+      }
+    }
+    if(!quoted||!multiline||end===lines.length-1)break;
+    value+="\n";
   }
-  cells.push(value.trim());return cells;
+  cells.push(value.trim());
+  return {cells,end,unterminated:quoted};
 }
 function detectHeaderSchema(lines){
   for(let i=0;i<Math.min(lines.length,18);i++){
     const raw=lines[i];
     for(const delimiter of ["\t","|",",",";"]){
       if(!raw.includes(delimiter))continue;
-      const cells=splitDelimited(raw,delimiter);
+      const {cells,unterminated}=readDelimitedRecord(lines,i,delimiter);
+      if(unterminated)continue;
       const zipIndex=cells.findIndex(c=>/^(?:zip|zip\s*code|postal\s*code)$/i.test(c));
       if(zipIndex>=0)return {lineIndex:i,delimiter,zipIndex,headers:cells};
     }
@@ -145,22 +161,38 @@ function noiseSpans(line){
 function reasonItem(token,line,raw,reason,extra={}){return {token,line,raw,reason,...extra}}
 
 export function extractZipCandidates(text){
-  const rawInput=String(text||"").replace(/\r\n?/g,"\n");
-  const lines=rawInput.split("\n");
-  const structures=detectStructures(rawInput,lines);
+  const rawInput=String(text||"");
+  const normalizedInput=rawInput.replace(/\r\n?/g,"\n");
+  const lines=normalizedInput.split("\n");
+  const structures=detectStructures(normalizedInput,lines);
   const schema=detectHeaderSchema(lines);
   const occurrences=[];const review=[];const ignored=[];const ranges=[];const invalid=[];const nonUs=[];
   let occurrenceSeq=0;
   const addOccurrence=(zip,lineNo,raw,original,extra={})=>occurrences.push({
     occurrenceId:`occ_${++occurrenceSeq}`,candidateId:`zip_${zip}`,zip,baseZip:zip,rawToken:original,original,
-    line:lineNo,lines:[lineNo],raw,classification:extra.classification||"CONFIRMED",warningCodes:extra.warningCodes||[],
+    line:lineNo,lines:extra.sourceLines??[lineNo],raw,classification:extra.classification||"CONFIRMED",warningCodes:extra.warningCodes||[],
     sourceContext:extra.sourceContext||"",sourceState:extra.sourceState||null,sourceCountry:extra.sourceCountry||null,
     normalization:extra.normalization||null,formatStatus:extra.formatStatus||"VALID_ZIP5_FORMAT",contextStatus:extra.contextStatus||"UNKNOWN"
   });
 
-  lines.forEach((raw,idx)=>{
+  let recordEnd=-1;
+  lines.forEach((sourceLine,idx)=>{
+    if(idx<=recordEnd)return;
     if(schema&&idx===schema.lineIndex)return;
-    const rowCells=schema&&idx>schema.lineIndex&&raw.includes(schema.delimiter)?splitDelimited(raw,schema.delimiter):null;
+    let raw=sourceLine,rowCells=null,sourceLines;
+    if(schema&&idx>schema.lineIndex&&(raw.includes(schema.delimiter)||raw.trimStart().startsWith('"'))){
+      const record=readDelimitedRecord(lines,idx,schema.delimiter,true);
+      recordEnd=record.end;
+      if(recordEnd>idx){
+        raw=lines.slice(idx,recordEnd+1).join("\n");
+        sourceLines=Array.from({length:recordEnd-idx+1},(_,offset)=>idx+offset+1);
+      }
+      if(record.unterminated){
+        review.push(reasonItem("",idx+1,raw,"Quoted field was not closed. Review the source record before lookup.",{kind:"MALFORMED_DELIMITED_RECORD"}));
+        return;
+      }
+      if(record.cells.length>1||sourceLines)rowCells=record.cells;
+    }
     const zipCell=rowCells?(rowCells[schema.zipIndex]??""):null;
     const lineNo=idx+1;const line=(zipCell??raw).trim();if(!line)return;
     // Standalone preceding state/country/ZIP labels are bounded context; a prior
@@ -204,7 +236,7 @@ export function extractZipCandidates(text){
       if(token.negative){ignored.push(reasonItem(m[0],lineNo,raw,"ZIP+4-shaped token under a non-geographic label.",{kind:"NEGATIVE_LABEL"}));continue}
       if((urlish||copyright)&&!token.explicit&&!state){review.push(reasonItem(m[0],lineNo,raw,"ZIP+4-shaped token lacks geographic context.",{kind:"ZIP4"}));continue}
       if(foreign&&!state&&!token.explicit){review.push(reasonItem(m[0],lineNo,raw,"ZIP+4 shape appears inside foreign-only context; review before U.S. lookup.",{kind:"ZIP4",warningCodes:["FOREIGN_CONTEXT"]}));continue}
-      addOccurrence(m[1],lineNo,raw,m[0],{formatStatus:"VALID_ZIP4_FORMAT",sourceContext:context,sourceState:state?.abbr||null,sourceCountry:foreign?.label||"US",contextStatus:foreign&&state?"CONFLICT":state?"AGREES":"UNKNOWN",warningCodes:foreign&&state?["SOURCE_COUNTRY_CONFLICT"]:[]});
+      addOccurrence(m[1],lineNo,raw,m[0],{formatStatus:"VALID_ZIP4_FORMAT",sourceLines,sourceContext:context,sourceState:state?.abbr||null,sourceCountry:foreign?.label||"US",contextStatus:foreign&&state?"CONFLICT":state?"AGREES":"UNKNOWN",warningCodes:foreign&&state?["SOURCE_COUNTRY_CONFLICT"]:[]});
       occurrences.at(-1).plus4=m[2];
     }
 
@@ -228,7 +260,7 @@ export function extractZipCandidates(text){
       const warningCodes=[];let contextStatus="UNKNOWN";
       if(foreign&&state){warningCodes.push("SOURCE_COUNTRY_CONFLICT");contextStatus="CONFLICT"}
       else if(state){contextStatus="AGREES"}
-      addOccurrence(zip,lineNo,raw,zip,{sourceContext:context,sourceState:state?.abbr||null,sourceCountry:foreign?.label||null,contextStatus,warningCodes,classification:(field.explicit||state)?"CONFIRMED":"LIKELY"});
+      addOccurrence(zip,lineNo,raw,zip,{sourceLines,sourceContext:context,sourceState:state?.abbr||null,sourceCountry:foreign?.label||null,contextStatus,warningCodes,classification:(field.explicit||state)?"CONFIRMED":"LIKELY"});
     }
 
     // Context-aware 3/4 digit normalization: only explicit ZIP field + state evidence.
@@ -249,7 +281,7 @@ export function extractZipCandidates(text){
       }
       const padded=token.padStart(5,"0");
       if(!shortZipAllowed(state.abbr,padded)){review.push(reasonItem(token,lineNo,raw,`Explicit ZIP context exists, but ${padded} does not fit the conservative ${state.abbr} leading-zero rule.`,{kind:"SHORT_ZIP"}));continue}
-      addOccurrence(padded,lineNo,raw,token,{sourceContext:context,sourceState:state.abbr,sourceCountry:null,contextStatus:"AGREES",classification:"CONFIRMED",normalization:{from:token,to:padded,reason:`Explicit ZIP label + ${state.abbr} context`},warningCodes:["NORMALIZED_LEADING_ZERO"]});
+      addOccurrence(padded,lineNo,raw,token,{sourceLines,sourceContext:context,sourceState:state.abbr,sourceCountry:null,contextStatus:"AGREES",classification:"CONFIRMED",normalization:{from:token,to:padded,reason:`Explicit ZIP label + ${state.abbr} context`},warningCodes:["NORMALIZED_LEADING_ZERO"]});
     }
   });
 
@@ -257,7 +289,7 @@ export function extractZipCandidates(text){
   const byZip=new Map();
   for(const occ of occurrences){
     if(!byZip.has(occ.zip))byZip.set(occ.zip,{zip:occ.zip,line:occ.line,raw:occ.raw,original:occ.original,occurrences:0,lines:[],occurrenceIds:[],originalRepresentations:[],sourceContexts:[],sourceStates:[],sourceCountries:[],warnings:[],status:"ready",classification:occ.classification,formatStatus:occ.formatStatus,contextStatus:occ.contextStatus});
-    const u=byZip.get(occ.zip);u.occurrences++;u.lines.push(occ.line);u.occurrenceIds.push(occ.occurrenceId);u.originalRepresentations.push(occ.original);if(occ.sourceContext)u.sourceContexts.push(occ.sourceContext);if(occ.sourceState)u.sourceStates.push(occ.sourceState);if(occ.sourceCountry)u.sourceCountries.push(occ.sourceCountry);u.warnings.push(...occ.warningCodes);if(occ.contextStatus==="CONFLICT")u.contextStatus="CONFLICT";if(occ.normalization)u.normalization=occ.normalization;
+    const u=byZip.get(occ.zip);u.occurrences++;for(const line of occ.lines)u.lines.push(line);u.occurrenceIds.push(occ.occurrenceId);u.originalRepresentations.push(occ.original);if(occ.sourceContext)u.sourceContexts.push(occ.sourceContext);if(occ.sourceState)u.sourceStates.push(occ.sourceState);if(occ.sourceCountry)u.sourceCountries.push(occ.sourceCountry);u.warnings.push(...occ.warningCodes);if(occ.contextStatus==="CONFLICT")u.contextStatus="CONFLICT";if(occ.normalization)u.normalization=occ.normalization;
   }
   const ready=[...byZip.values()].map(u=>{
     if(new Set(u.sourceStates).size>1){u.contextStatus="CONFLICT";u.warnings.push("SOURCE_STATE_CONFLICT")}

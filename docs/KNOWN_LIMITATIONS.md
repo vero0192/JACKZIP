@@ -10,4 +10,4 @@
 - Ambiguous tokens and conflicting context require review. UI review lists show their documented first 150/200 entries; raw input and complete canonical records remain in memory. Canonical unresolved records are included in exports.
 - VIP is a public visual preview. Private recognition/authentication is not implemented in this package.
 - ZIP values are quoted strings in CSV bytes. Spreadsheet software may still infer numbers on import; import the ZIP column as text to preserve leading zeros.
-- Delimited-file parsing is record-per-line; quoted fields containing embedded newlines need preprocessing.
+- Multiline quoted input needs a recognizable header with an explicit ZIP or postal-code column.

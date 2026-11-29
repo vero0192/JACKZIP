@@ -19,7 +19,7 @@ JAX is aggressive at understanding and conservative at confirming.
 
 ## Delimited records
 
-An explicit ZIP/postal-code header limits candidate extraction to that column. CSV, TSV, pipe, and semicolon rows support quoted cells, quoted delimiters, and escaped quotes. Other numeric columns are excluded. Source line numbers, raw rows, and original ZIP representations remain intact. State evidence in a record takes priority over nearby text; delimited records never inherit state from their neighbors.
+An explicit ZIP or postal-code header limits extraction to that column. CSV, TSV, pipe, and semicolon records support quoted fields, embedded line breaks, and escaped quotes. Other numeric columns are excluded. Each occurrence retains its source record and physical line numbers. Records with an unclosed quote go to Review. Delimited records use state evidence from their own record.
 
 ## Conservative normalization
 
