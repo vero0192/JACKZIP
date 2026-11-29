@@ -1,0 +1,9 @@
+{
+  "name": "JACKZIP / isolated development (no deploy)",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "customizations": {"vscode": {"settings": {"remote.autoForwardPorts": false}}},
+  "portsAttributes": {"4173": {"label": "JACKZIP synthetic preview — PRIVATE ONLY", "onAutoForward": "ignore"}},
+  "otherPortsAttributes": {"onAutoForward": "ignore"},
+  "remoteUser": "node",
+  "containerEnv": {"JZ_ENABLE_PRODUCTION": "no"}
+}

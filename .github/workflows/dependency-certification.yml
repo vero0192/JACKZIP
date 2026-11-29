@@ -1,0 +1,36 @@
+name: JACKZIP / Disposable dependency certification (no deploy)
+on:
+  push:
+    branches: ['cert/jackzip-deps-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  certify:
+    if: startsWith(github.ref, 'refs/heads/cert/jackzip-deps-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: python3 ci/verify-source.py
+      - name: Reviewed lock + pinned disposable PostgreSQL, strict 3/3
+        run: python3 ci/approved-dependencies.py "$RUNNER_TEMP/jz-dependency-evidence"
+      - name: Upload allowlisted evidence (no DB, no keys, no raw installation logs)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dependency-certification-evidence
+          path: |
+            ${{ runner.temp }}/jz-dependency-evidence/dependencies.log
+            ${{ runner.temp }}/jz-dependency-evidence/dependency-audit.log
+            ${{ runner.temp }}/jz-dependency-evidence/dependency-sbom.log
+            ${{ runner.temp }}/jz-dependency-evidence/package-lock.json
+            ${{ runner.temp }}/jz-dependency-evidence/RELEASE_MANIFEST.json
+            ${{ runner.temp }}/jz-dependency-evidence/RELEASE_SHA256SUMS.txt
+          retention-days: 3
+          if-no-files-found: warn

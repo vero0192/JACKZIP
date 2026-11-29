@@ -12,16 +12,39 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <link rel="stylesheet" href="./jackzip.css">
   <link rel="stylesheet" href="./release.css">
+  <link rel="stylesheet" href="./access.css">
 </head>
 <body>
   <div id="boot" class="boot" aria-hidden="true">
     <div class="boot-grid"></div>
     <img src="./assets/brand/jz-star.svg" alt="" class="boot-star">
     <div class="boot-mark">JACK<span>ZIP</span></div>
-    <div class="boot-copy">PRIVATE GEOGRAPHIC INTELLIGENCE / JAX ONLINE</div>
+    <div class="boot-copy">PRIVATE GEOGRAPHIC INTELLIGENCE / INITIALIZING JAX</div>
   </div>
 
-  <div class="app-shell" id="appShell">
+  <section id="accessGate" class="access-gate" aria-labelledby="accessTitle">
+    <div class="access-panel">
+      <div class="access-brand"><img src="./assets/brand/jz-star.svg" alt=""><span>JACK<span>ZIP</span></span></div>
+      <p class="eyebrow">JZ GRID / ACCESS TERMINAL</p>
+      <h1 id="accessTitle" tabindex="-1">SELECT YOUR ACCESS.</h1>
+      <p id="accessStatus" role="status" aria-live="polite">CHECKING SESSION</p>
+      <div id="accessChoices" class="access-choices">
+        <button type="button" id="accessAdmin"><strong>ADMIN</strong><span>OWNER / VERIFIED MFA</span></button>
+        <button type="button" id="accessVip" aria-expanded="false" aria-controls="accessVipForm"><strong>VIP</strong><span>AUTHORIZED CLIENT</span></button>
+        <button type="button" id="accessGuest" aria-expanded="false" aria-controls="accessGuestConfirm"><strong>GUEST</strong><span>ONE-HOUR TRIAL</span></button>
+      </div>
+      <form id="accessVipForm" hidden autocomplete="on">
+        <label for="accessUsername">USERNAME</label><input id="accessUsername" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="256">
+        <label for="accessPassword">PASSWORD</label><input id="accessPassword" type="password" autocomplete="current-password" required maxlength="1024">
+        <button class="run-btn" type="submit" id="accessVipSubmit">VERIFY VIP</button>
+      </form>
+      <div id="accessGuestConfirm" hidden><p>Verify your identity and explicitly start your single 60-minute trial. Time continues while the app is closed.</p><button class="run-btn" id="accessGuestStart" type="button">VERIFY IDENTITY</button></div>
+      <button class="ghost-btn" id="accessRetry" type="button">RECHECK SESSION</button>
+      <button class="ghost-btn" id="accessLogoutRetry" type="button" hidden>RETRY SIGN-OUT</button>
+      <p class="access-foot">DROP THE MESS. JAX HUNTS THE ZIPs.</p>
+    </div>
+  </section>
+  <div class="app-shell hidden" id="appShell" inert>
     <header class="topbar">
       <a class="brand" href="#home" aria-label="JACKZIP home">JACK<span>ZIP</span></a>
       <nav class="desktop-nav" aria-label="Primary">
@@ -32,17 +55,18 @@
       </nav>
       <div class="top-actions">
         <span id="connectionPill" class="pill"><i></i> READY</span>
-        <button id="vipBtn" class="vip-chip" type="button"><img src="./assets/brand/jz-star-vip.svg" alt=""> VIP</button>
+        <button id="accessAccount" class="vip-chip" type="button" aria-label="Sign out"><span id="accessRole">ACCESS</span> / SIGN OUT</button>
         <button id="motionBtn" class="icon-btn text-btn" type="button" aria-label="Toggle motion" aria-pressed="true">FX</button>
         <button id="settingsBtn" class="icon-btn" type="button" aria-label="Open data information">•••</button>
       </div>
     </header>
 
+    <div class="access-session" id="accessSession"><img class="recognition-mark" src="./assets/brand/jz-star.svg" alt="" aria-hidden="true"><span id="accessWelcome" role="status"></span><span id="accessCountdown" role="timer" aria-live="off"></span><span id="accessWarning" role="status" aria-live="polite" aria-atomic="true"></span></div>
     <nav class="command-nav" aria-label="Workspace"><button data-view-jump="home">HOME</button><button id="navPaste">PASTE</button><button id="navAnalyze">ANALYZE</button><button data-open-view="stack">STACK</button><button data-open-view="table">TABLE</button><button data-open-view="chart">CHART</button><button data-open-view="map">MAP</button><button id="navExport">EXPORT</button><button id="navSettings">SETTINGS</button></nav><main id="home">
       <section class="command-deck" aria-labelledby="heroTitle">
         <div class="deck-copy">
           <div class="eyebrow" id="greeting">JAX IS UP</div>
-          <h1 id="heroTitle"><span>DROP THE MESS.</span><br>JAX HUNTS THE ZIPs.</h1>
+          <h1 id="heroTitle" tabindex="-1"><span>DROP THE MESS.</span><br>JAX HUNTS THE ZIPs.</h1>
           <p class="lede">Paste tables, addresses, broken columns, ZIP lists, CSV junk, OCR text, copied website data, or chaotic text. JAX separates geographic signal from numeric noise and keeps the weird stuff visible.</p>
 
           <div class="trust-row" aria-label="Input handling">
@@ -62,11 +86,13 @@
                 <button id="pasteBtn" class="ghost-btn" type="button">PASTE</button>
                 <button id="clearBtn" class="ghost-btn" type="button">CLEAR</button>
               </div>
-              <div class="parse-stats" aria-live="polite">
+              <div class="parse-stats">
                 <span id="readyCount">0 ready</span><span id="reviewCount">0 review</span>
               </div>
             </div>
           </div>
+
+          <div class="signal-status" id="signalStatus" data-phase="idle" role="status" aria-live="polite" aria-atomic="true"><div class="signal-graphic" aria-hidden="true"><span class="signal-lane" id="signalLane"></span><span class="signal-node"></span></div><div class="signal-copy"><small>JZ GRID / LIVE SIGNAL</small><strong id="signalTitle">READY</strong><span id="signalDetail">Paste geographic source to begin.</span></div></div>
 
           <div class="ask-row">
             <div class="ask-wrap"><label for="askInput">ASK JAX</label><input id="askInput" type="text" placeholder="rank all / top 10 / above 100k / compare 03076 92201" autocomplete="off"></div>
@@ -78,7 +104,7 @@
         </div>
 
         <aside class="jax-stage" id="jaxStage" aria-label="JAX operator status">
-          <div class="jz-grid" aria-hidden="true"></div><div class="signal-orbit orbit-a" aria-hidden="true"></div><div class="signal-orbit orbit-b" aria-hidden="true"></div>
+          <div class="jz-grid" aria-hidden="true"></div><div class="stage-scan" id="stageScan" aria-hidden="true"></div><div class="signal-orbit orbit-a" aria-hidden="true"></div><div class="signal-orbit orbit-b" aria-hidden="true"></div>
           <img id="jaxHero" src="./assets/jax/jax-current.png" alt="JAX, JACKZIP's geographic data operator">
           <div id="jaxFx" class="jax-fx" aria-hidden="true"></div>
           <div class="speech" id="jaxSpeech">drop it.<br><strong>i got you.</strong></div>
@@ -88,7 +114,7 @@
       </section>
 
       <section class="telemetry" aria-labelledby="flowTitle">
-        <div class="section-head"><div><span class="eyebrow">LIVE PIPELINE</span><h2 id="flowTitle">FROM MESS TO RESULTS.</h2></div><span id="flowLive" class="section-note" aria-live="polite">READY</span></div>
+        <div class="section-head"><div><span class="eyebrow">LIVE PIPELINE</span><h2 id="flowTitle">FROM MESS TO RESULTS.</h2></div><span id="flowLive" class="section-note">READY</span></div>
         <div class="flow-steps" id="flowSteps">
           <article data-step="extract"><span>01</span><b>READ</b><small>structure + candidates</small><i></i></article>
           <article data-step="match"><span>02</span><b>VERIFY</b><small>postal + context</small><i></i></article>
@@ -96,19 +122,19 @@
           <article data-step="rank"><span>04</span><b>RANK</b><small>organized results</small><i></i></article>
           <article data-step="done"><span>05</span><b>DONE</b><small>views + export</small><i></i></article>
         </div>
-        <div class="summary-grid" id="summaryGrid" aria-live="polite">
+        <div class="summary-grid" id="summaryGrid">
           <div><small>OCCURRENCES</small><strong id="metricOccurrences">0</strong></div><div><small>UNIQUE ZIPs</small><strong id="metricUnique">0</strong></div><div><small>REVIEW</small><strong id="metricReview">0</strong></div><div><small>RANGES</small><strong id="metricRanges">0</strong></div><div><small>CONFLICTS</small><strong id="metricConflicts">0</strong></div>
         </div>
       </section>
 
       <section id="reviewSection" class="review-section hidden">
-        <button id="reviewToggle" class="review-toggle" type="button"><span>REVIEW QUEUE</span><strong id="reviewBadge">0</strong></button><div id="reviewList" class="review-list hidden"></div>
+        <button id="reviewToggle" aria-expanded="false" aria-controls="reviewList" class="review-toggle" type="button"><span>REVIEW QUEUE</span><strong id="reviewBadge">0</strong></button><div id="reviewList" class="review-list hidden"></div>
       </section>
 
-      <section id="resultsSection" class="results-section hidden" aria-live="polite">
+      <section id="resultsSection" class="results-section hidden">
         <div class="result-toolbar">
           <div><span class="eyebrow">CANONICAL RESULTS</span><h2>YOUR ZIP RESULTS.</h2></div>
-          <div class="view-tabs" role="group" aria-label="Result views"><button type="button" data-view="stack" class="active">STACK</button><button type="button" data-view="table">TABLE</button><button type="button" data-view="chart">CHART</button><button type="button" data-view="map">MAP</button></div>
+          <div class="view-tabs" role="group" aria-label="Result views"><button type="button" data-view="stack" aria-pressed="true" class="active">STACK</button><button type="button" data-view="table" aria-pressed="false">TABLE</button><button type="button" data-view="chart" aria-pressed="false">CHART</button><button type="button" data-view="map" aria-pressed="false">MAP</button></div>
         </div>
 
         <div class="result-hero" id="resultHero">
@@ -121,14 +147,14 @@
 
         <div id="stackView" class="view-panel active" ><div id="leaderboard" class="leaderboard"></div></div>
         <div id="tableView" class="view-panel" ><div class="table-scroll"><table><thead><tr><th>Rank</th><th>ZIP</th><th>Place / State</th><th>Median household income</th><th>MOE</th><th>Occurrences</th><th>Status</th></tr></thead><tbody id="tableBody"></tbody></table></div></div>
-        <div id="chartView" class="view-panel" ><div class="chart-controls"><button type="button" data-chart-limit="10" class="active">TOP 10</button><button type="button" data-chart-limit="25">25</button><button type="button" data-chart-limit="50">50</button><button type="button" data-chart-limit="all">ALL</button></div><div id="chartList" class="chart-list"></div></div>
+        <div id="chartView" class="view-panel" ><div class="chart-controls"><button type="button" data-chart-limit="10" aria-pressed="true" class="active">TOP 10</button><button type="button" data-chart-limit="25" aria-pressed="false">25</button><button type="button" data-chart-limit="50" aria-pressed="false">50</button><button type="button" data-chart-limit="all" aria-pressed="false">ALL</button></div><div id="chartList" class="chart-list"></div></div>
 
         <div id="mapView" class="view-panel"></div>
         <div class="page-controls"><button id="prevPage" type="button" disabled>← PREVIOUS</button><span id="pageStatus" role="status"></span><button id="nextPage" type="button" disabled>NEXT →</button></div>
         <p class="area-note">Area-level median household income · 2024 ACS 5-Year · Census ZCTAs differ from postal ZIPs. Values do not describe individuals.</p>
         <p class="area-note">Views show 50 results per page. CSV and TXT include all command-selected ranked results plus canonical unresolved records. The parser review queue remains available above.</p>
         <div class="result-actions"><button id="stackBtn" type="button">IMMERSIVE STACK</button><button id="copyBtn" type="button">COPY</button><button id="csvBtn" type="button">CSV</button><button id="txtBtn" type="button">TXT</button><button id="retryBtn" class="hidden" type="button">RETRY FAILED</button></div>
-        <div id="unresolvedWrap" class="unresolved-wrap hidden"><button id="unresolvedToggle" type="button" class="unresolved-toggle">UNRESOLVED / REVIEW <strong id="unresolvedCount">0</strong></button><div id="unresolvedList" class="unresolved-list hidden"></div></div>
+        <div id="unresolvedWrap" class="unresolved-wrap hidden"><button id="unresolvedToggle" aria-expanded="false" aria-controls="unresolvedList" type="button" class="unresolved-toggle">UNRESOLVED / REVIEW <strong id="unresolvedCount">0</strong></button><div id="unresolvedList" class="unresolved-list hidden"></div></div>
       </section>
     </main>
 
@@ -145,14 +171,6 @@
     </form>
   </dialog>
 
-  <dialog id="vipDialog" class="modal-card vip-modal" aria-labelledby="vipTitle">
-    <form id="vipForm" method="dialog" autocomplete="off"><div class="dialog-head"><div><span class="eyebrow">JZ GRID / PRESENTATION</span><h2 id="vipTitle">VIP PRESENTATION</h2></div><button class="icon-btn" value="cancel" aria-label="Close">×</button></div>
-      <div class="vip-star-wrap"><img src="./assets/brand/jz-star-vip.svg" alt="JZ VIP star"><p>Optional visual presentation. VIP mode never changes parsing, Census values, ranking, unresolved records, or exports.</p></div>
-      <div id="vipMessage" class="vip-message" aria-live="polite">STANDARD PRESENTATION</div>
-      <div class="dialog-actions"><button id="vipSignOut" class="ghost-btn hidden" type="button">EXIT VIP</button><button id="vipSubmit" class="run-btn small" type="submit">ENTER GRID</button></div>
-    </form>
-  </dialog>
-
   <dialog id="dossierDialog" class="modal-card dossier-modal" aria-labelledby="dossierTitle">
     <div class="dialog-head"><div><span class="eyebrow">ZIP DOSSIER</span><h2 id="dossierTitle">—</h2></div><button id="dossierClose" class="icon-btn" type="button" aria-label="Close dossier">×</button></div><div id="dossierBody" class="dossier-body"></div>
   </dialog>
@@ -160,7 +178,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <div id="stackOverlay" class="stack-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="stackTitle">
-    <div class="stack-topbar"><div><span class="brand small">JACK<span>ZIP</span></span><small id="stackTitle">STACK MODE</small></div><div class="stack-progress" id="stackProgress">01 / 01</div><button id="stackClose" class="icon-btn" type="button" aria-label="Close Stack mode">×</button></div><div id="stackCards" class="stack-cards"></div>
+    <div class="stack-topbar"><div><span class="brand small">JACK<span>ZIP</span></span><small id="stackTitle">STACK MODE</small></div><div class="stack-progress" aria-label="Selection position" id="stackProgress">01 / 01</div><button id="stackClose" class="icon-btn" type="button" aria-label="Close Stack mode">×</button></div><div id="stackCards" class="stack-cards"></div>
   </div>
 
   <script type="module" src="./app.js"></script>

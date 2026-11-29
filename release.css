@@ -36,3 +36,65 @@
 .stack-topbar small,.field>span,.stack-progress,.result-meta,.result-kicker{color:#a6afa9;font-size:11px;line-height:1.5}
 thead th{color:#b3bbb5;font-size:11px}td{font-size:13px}.status-badge{font-size:11px}.login-field,.vip-message{font-size:12px;color:#a6afa9}
 .chart-row{background:#111619;border:1px solid #27313a;color:var(--bone);border-radius:8px;padding:8px}.chart-bar{display:block}.chart-row:hover{border-color:#69776e}
+
+/* Phase 005B: semantic, finite owned motion replaces autonomous decorative loops. */
+.signal-orbit,.flow-steps article.active i,.chart-bar,.speech.pop,.boot-star{animation:none!important}
+html.no-motion{scroll-behavior:auto!important}
+
+/* Phase 005C — restrained command-center presentation, existing assets only. */
+.boot{transition:opacity .22s ease,visibility .22s ease}
+.boot-copy{color:#A6AFA9;font-size:10px}
+#accessGate .access-panel{position:relative;isolation:isolate;overflow:hidden;border-top-color:#52606A}
+.access-panel::before{content:"";position:absolute;inset:0 0 auto;height:160px;z-index:-1;pointer-events:none;background-image:linear-gradient(#27313a 1px,transparent 1px),linear-gradient(90deg,#27313a 1px,transparent 1px);background-size:24px 24px;mask-image:linear-gradient(#0006,transparent)}
+.access-choices button{border-left:2px solid var(--bone)}
+.access-choices #accessAdmin{border-left-color:var(--cyan)}
+.access-choices #accessAdmin strong{color:var(--cyan)}
+.access-choices #accessVip{border-left-color:var(--acid)}
+.access-choices #accessGuest strong{color:var(--bone)}
+.access-choices button:focus-visible,.access-choices button:hover{border-color:var(--cyan);background:#20262A}
+.access-session{--recognition:var(--bone);min-height:48px;border:1px solid var(--border);border-radius:12px;background:#111315;gap:8px 12px;margin:4px 0 8px;position:relative;overflow:hidden}
+html[data-role=ADMIN] .access-session{--recognition:var(--cyan)}
+html[data-role=VIP] .access-session{--recognition:var(--acid)}
+.access-session .recognition-mark{width:25px;height:25px;flex:0 0 25px}
+#accessWelcome{color:var(--recognition);min-width:0;overflow-wrap:anywhere}
+#accessWarning:empty{display:none}
+#accessCountdown{margin-left:auto;white-space:nowrap}
+#accessWarning{flex-basis:100%}
+.signal-status{display:grid;grid-template-columns:54px minmax(0,1fr);align-items:center;gap:12px;min-height:76px;padding:10px 12px;margin-top:10px;border:1px solid #36423D;border-radius:12px;background:#0E1113;--signal:#A6AFA9}
+.signal-status[data-phase=reading],.signal-status[data-phase=authorizing],.signal-status[data-phase=postal],.signal-status[data-phase=acs],.signal-status[data-phase=context],.signal-status[data-phase=ranking]{--signal:var(--cyan)}
+.signal-status[data-phase=ready],.signal-status[data-phase=selection],.signal-status[data-phase=committed],.signal-status[data-phase=preview]{--signal:var(--acid)}
+.signal-status[data-phase=partial],.signal-status[data-phase=error]{--signal:#FFB86B}
+.signal-graphic{height:48px;position:relative;overflow:hidden;border:1px solid #27313A;border-radius:8px;background:repeating-linear-gradient(0deg,transparent 0 11px,#27313A 11px 12px),repeating-linear-gradient(90deg,transparent 0 11px,#27313A 11px 12px);pointer-events:none}
+.signal-node{position:absolute;inset:14px 17px;border:1px solid var(--signal);border-radius:2px;transform:rotate(45deg)}
+.signal-status[data-phase=ready] .signal-node,.signal-status[data-phase=selection] .signal-node{inset:8px;background:var(--signal);mask:url('./assets/brand/jz-star.svg') center/contain no-repeat;border:0;transform:none}
+.signal-status[data-phase=partial] .signal-node,.signal-status[data-phase=error] .signal-node{border-style:dashed}
+.signal-lane,.stage-scan{position:absolute;inset:0;pointer-events:none;opacity:0;background:linear-gradient(90deg,transparent 44%,#7FE7FF65 50%,transparent 56%)}
+.stage-scan{z-index:2}
+.signal-copy{display:grid;gap:3px;min-width:0}
+.signal-copy small{font:600 10px/1.3 var(--mono);color:#A6AFA9;letter-spacing:.05em}
+.signal-copy strong{font:700 12px/1.35 var(--mono);color:var(--signal);overflow-wrap:anywhere}
+.signal-copy>span{font:400 13px/1.4 var(--sans);color:#C0C7C1;overflow-wrap:anywhere}
+.icon-btn,.top-actions #accessAccount,.quick-commands button,.chart-controls button,.stack-dossier{min-height:44px;min-width:44px}
+.ask-wrap input,#sourceInput{font-size:16px}
+.stack-card{padding:20px;min-height:0;isolation:isolate;scroll-margin-top:100px}
+.stack-card::before{content:"";position:absolute;inset:0 0 auto auto;width:120px;height:120px;z-index:-1;pointer-events:none;background-image:linear-gradient(#27313A 1px,transparent 1px),linear-gradient(90deg,#27313A 1px,transparent 1px);background-size:20px 20px;mask-image:linear-gradient(225deg,#0008,transparent)}
+.stack-copy{min-height:0;max-width:100%;padding-right:0;gap:5px}
+.stack-count{font:700 12px/1.5 var(--mono);color:var(--acid)}
+.stack-count span{color:#A6AFA9;font-size:11px}
+.stack-zip{margin-top:8px;font-size:clamp(45px,11vw,66px);line-height:1}
+.stack-metric{font:600 10px/1.4 var(--mono);color:#A6AFA9;margin-top:6px}
+.stack-income{margin-top:0;line-height:1.1;overflow-wrap:anywhere;max-width:100%}
+.stack-name,.stack-zcta{overflow-wrap:anywhere;max-width:100%;margin-top:0}
+.stack-review{font:600 11px/1.4 var(--mono);color:#FFB86B;border:1px dashed #886644;padding:5px 8px;border-radius:6px}
+.stack-dossier{display:inline-flex;align-items:center;margin-top:5px}
+.stack-foot{position:static;max-width:calc(100% - 52px);margin-top:10px;color:#A6AFA9}
+.stack-progress{font-size:12px;white-space:nowrap}
+@media(max-width:1024px){.command-deck{grid-template-columns:minmax(0,1fr)}.jax-stage{min-height:300px;max-height:400px}.jax-stage>img{max-height:340px;width:min(85%,440px)}}
+@media(max-width:720px){.topbar{position:relative;gap:6px;backdrop-filter:none}.command-nav{position:relative;top:auto}.deck-copy{padding:16px 12px}.deck-copy h1{font-size:clamp(30px,9vw,56px);margin:12px 0;line-height:1.04}.lede{font-size:14px;line-height:1.45}.trust-row{margin:12px 0;gap:4px}.trust-row span{padding:6px;font-size:10px}.access-session{font-size:11px;gap:6px 8px}.signal-status{min-height:76px}.stack-card{padding:16px}.stack-copy{max-width:100%}.stack-foot{max-width:calc(100% - 52px)}.top-actions{gap:4px}.top-actions .pill{display:none}.brand{font-size:23px}.quick-commands button{min-height:44px}}
+@media(max-height:540px){.topbar,.command-nav{position:relative;top:auto}.jax-stage{min-height:240px;max-height:320px}.jax-stage>img{max-height:250px}.stack-topbar{padding-top:max(6px,env(safe-area-inset-top))}.boot{display:none}}
+/* Restore the explicit FX control hidden by the inherited narrow-screen rule. */
+.top-actions #motionBtn{display:grid}
+@media(max-width:720px){.topbar{flex-wrap:wrap}.top-actions{margin-left:auto}}
+
+/* Keyboard focus must remain visible when the field itself removes its outline. */
+.ask-wrap:focus-within,.input-panel:focus-within{outline:2px solid var(--cyan);outline-offset:2px}

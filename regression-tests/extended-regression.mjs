@@ -1,0 +1,24 @@
+// Phase 003A supplemental controls; no network or DOM required.
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const root=process.env.JACKZIP_BASELINE_DIR || resolve(new URL('./working/',import.meta.url).pathname);
+const load=f=>import(pathToFileURL(resolve(root,f)).href);
+const {extractZipCandidates:z}=await load('parser.js');
+const {parseCommand,applyCommand}=await load('commands.js');
+const {makeTxt,makeCsv}=await load('export.js');
+const ready=s=>z(s).ready.map(r=>r.zip);
+test('EXT-01: lowercase explicit state column remains supported',()=>{const r=z('city,state,zip\nPelham,nh,3076').ready[0];assert.equal(r.zip,'03076');assert.deepEqual(r.sourceStates,['NH'])});
+test('EXT-02: longer full state names are not truncated to nested state names',()=>assert.deepEqual(z('West Virginia 25301').ready[0].sourceStates,['WV']));
+test('EXT-03: standalone foreign context does not become a US ZIP',()=>{const r=z('France\n75001');assert.equal(r.ready.length,0);assert.ok(r.review.some(x=>x.token==='75001'))});
+test('EXT-04: standalone state context can remain traceable',()=>assert.deepEqual(z('NH\n03076').ready[0].sourceStates,['NH']));
+test('EXT-05: grouped currency and decimal amounts cannot become ZIPs',()=>{const r=z('MA ZIP $1,500 | 12345.67 | 03076');assert.deepEqual(r.ready.map(x=>x.zip),['03076']);assert.ok(r.ignored.some(x=>x.token==='$1,500'))});
+test('EXT-06: phone variants and dates are suppressed without losing actual ZIPs',()=>{const r=z('NH ZIP 03076 | Phone: (603) 555-0123 | Date 2026-11-22');assert.deepEqual(r.ready.map(x=>x.zip),['03076']);assert.ok(!r.review.some(x=>['603','555','0123','2026'].includes(x.token)))});
+test('EXT-07: label ownership preserves nearby valid ZIP4',()=>assert.deepEqual(ready('Invoice 10001-1234 | ZIP: 03076-1234'),['03076']));
+test('EXT-08: comma-separated ZIP list retains all values',()=>assert.deepEqual(ready('03076,10001,90008'),['03076','10001','90008']));
+test('EXT-09: context conflict has warning and duplicate source lineage',()=>{const r=z('NH 03076\nNY 03076').ready[0];assert.equal(r.contextStatus,'CONFLICT');assert.ok(r.warnings.includes('SOURCE_STATE_CONFLICT'));assert.deepEqual(r.lines,[1,2]);assert.equal(r.occurrenceIds.length,2)});
+test('EXT-10: valid thresholds support grouping, decimals, suffixes and question punctuation',()=>{assert.equal(parseCommand('above $100,000?').value,100000);assert.equal(parseCommand('below 1.5m').value,1500000);assert.deepEqual([parseCommand('between $90k and $120k').min,parseCommand('between $90k and $120k').max],[90000,120000])});
+test('EXT-11: malformed threshold and top count do not silently return ranked results or auto-export',()=>{for(const q of ['above 1,2,3','between 100k and 2,3','below 100kxyz','top 0','copy top 0','top 1.5','top 9007199254740992']){const c=parseCommand(q);assert.equal(c.type,'invalid',q);assert.match(c.label,/INVALID COMMAND/);assert.deepEqual(applyCommand([{zip:'03076',estimate:100,available:true}],c),[]);assert.ok(!c.copyAfter&&!c.exportAfter)}});
+test('EXT-12: count formatting respects canonical precedence, zero and fallback',()=>{for(const [row,n] of [[{zip:'03076',occurrenceCount:1,occurrences:3},1],[{zip:'03076',occurrences:2},2],[{zip:'03076',occurrenceCount:0},0]]){assert.ok(makeTxt([row],{}).includes(`[${n} occurrence${n===1?'':'s'}]`));assert.equal(makeCsv([row],{}).split('\r\n')[1].split(',')[5],`"${n}"`)}});
+test('EXT-13: 5,000 unique ZIPs and occurrences survive multiline and comma-packed input',()=>{const values=Array.from({length:5000},(_,i)=>String(10000+i));for(const delim of ['\n',',']){const r=z(values.join(delim));assert.equal(r.ready.length,5000);assert.equal(r.occurrences.length,5000);assert.deepEqual(r.ready.map(x=>x.zip),values)}});

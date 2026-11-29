@@ -6,3 +6,15 @@ playwright-report/
 *.log
 .env
 .env.*
+release-local/
+__pycache__/
+*.pyc
+.venv/
+.envrc
+*.pem
+*.key
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+ci-evidence/

@@ -1,48 +1,69 @@
-name: Verify JACKZIP
-on: [push, pull_request, workflow_dispatch]
+name: JACKZIP / Verify only (no deployment)
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: jackzip-${{ github.workflow }}-${{ github.ref }}
+  group: jz-verify-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  verify:
-    runs-on: ubuntu-latest
+  core:
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
-      - run: npm run build:pages
-      - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      - run: python3 ci/verify-source.py
+      - run: bash ci/run-node.sh
+      - run: bash ci/build-verify.sh "$RUNNER_TEMP/jz-build"
+      - name: Record uncertified release artifact (not a deployment)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          path: dist/
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: browser-verification
-          path: test-results/
-  deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: verify
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+          name: UNCERTIFIED-jackzip-release
+          path: |
+            ${{ runner.temp }}/jz-build/release-a/RELEASE_MANIFEST.json
+            ${{ runner.temp }}/jz-build/release-a/RELEASE_SHA256SUMS.txt
+            ${{ runner.temp }}/jz-build/uncertified-a.zip
+            ${{ runner.temp }}/jz-build/UNCERTIFIED_ARCHIVE_SHA256.txt
+          retention-days: 3
+          if-no-files-found: error
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
-      - uses: actions/configure-pages@v5
-      - name: Deploy verified site
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - run: python ci/verify-source.py
+      - run: python -m pip install playwright==1.57.0
+      - run: python -m playwright install --with-deps chromium
+      - run: node scripts/build-production.mjs "$RUNNER_TEMP/jz-browser-release"
+      - name: Offline regression (all 291 assertions)
+        run: python ci/run-browser.py "$RUNNER_TEMP/jz-offline" --suite offline
+      - name: Native HTTPS origin (no skips or blocked passes)
+        if: ${{ !cancelled() }}
+        run: python ci/run-browser.py "$RUNNER_TEMP/jz-native" --suite native --release "$RUNNER_TEMP/jz-browser-release"
+      - name: Synthetic browser evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: synthetic-browser-evidence
+          path: |
+            ${{ runner.temp }}/jz-offline/*.json
+            ${{ runner.temp }}/jz-offline/*.log
+            ${{ runner.temp }}/jz-native/*.json
+            ${{ runner.temp }}/jz-native/*.log
+          retention-days: 3
+          if-no-files-found: warn

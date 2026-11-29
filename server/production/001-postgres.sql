@@ -1,0 +1,18 @@
+CREATE TABLE principals(id text PRIMARY KEY, issuer text NOT NULL, subject text NOT NULL, role text NOT NULL CHECK(role IN ('ADMIN','VIP','GUEST')), display_name text NOT NULL, status text NOT NULL CHECK(status IN ('active','revoked')), UNIQUE(issuer,subject));
+CREATE TABLE credentials(principal_id text PRIMARY KEY REFERENCES principals(id), login text COLLATE "C" UNIQUE NOT NULL, password_hash text NOT NULL);
+CREATE TABLE trials(principal_id text PRIMARY KEY REFERENCES principals(id), started_at bigint NOT NULL, expires_at bigint NOT NULL CHECK(expires_at=started_at+3600000), policy_version integer NOT NULL DEFAULT 1);
+CREATE TABLE sessions(digest text PRIMARY KEY, principal_id text NOT NULL REFERENCES principals(id), issued_at bigint NOT NULL, idle_expires_at bigint NOT NULL, absolute_expires_at bigint NOT NULL, revoked_at bigint, CHECK(issued_at<=idle_expires_at AND idle_expires_at<=absolute_expires_at));
+CREATE INDEX sessions_principal ON sessions(principal_id);
+CREATE TABLE bootstrap(digest text PRIMARY KEY, expires_at bigint NOT NULL);
+CREATE TABLE rate_limits(bucket text PRIMARY KEY, window_start bigint NOT NULL, count integer NOT NULL CHECK(count>0));
+CREATE TABLE clock_guard(id integer PRIMARY KEY CHECK(id=1),highwater bigint NOT NULL CHECK(highwater>=0));
+INSERT INTO clock_guard VALUES(1,0);
+CREATE TABLE audit(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,at bigint NOT NULL,event text NOT NULL,principal_id text,reason text);
+CREATE TABLE oidc_pending(binding text PRIMARY KEY, state_digest text UNIQUE NOT NULL, nonce text NOT NULL, verifier text NOT NULL, claimed integer NOT NULL DEFAULT 0 CHECK(claimed IN (0,1)), role text NOT NULL CHECK(role IN ('ADMIN','GUEST')), expires_at bigint NOT NULL);
+CREATE TABLE oidc_verified(binding text PRIMARY KEY, issuer text NOT NULL, subject text NOT NULL, role text NOT NULL CHECK(role IN ('ADMIN','GUEST')), expires_at bigint NOT NULL);
+CREATE FUNCTION jz_trial_immutable() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'trial immutable'; END $$;
+CREATE TRIGGER jz_trials_immutable BEFORE UPDATE OR DELETE ON trials FOR EACH ROW EXECUTE FUNCTION jz_trial_immutable();
+CREATE TRIGGER jz_trials_truncate BEFORE TRUNCATE ON trials FOR EACH STATEMENT EXECUTE FUNCTION jz_trial_immutable();
+CREATE FUNCTION jz_principal_immutable() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF TG_OP='DELETE' THEN RAISE EXCEPTION 'identity immutable'; END IF; IF NEW.id<>OLD.id OR NEW.issuer<>OLD.issuer OR NEW.subject<>OLD.subject OR NEW.role<>OLD.role OR (OLD.status='revoked' AND NEW.status<>'revoked') THEN RAISE EXCEPTION 'identity immutable'; END IF; RETURN NEW; END $$;
+CREATE TRIGGER jz_principals_immutable BEFORE UPDATE OR DELETE ON principals FOR EACH ROW EXECUTE FUNCTION jz_principal_immutable();
+CREATE TRIGGER jz_principals_truncate BEFORE TRUNCATE ON principals FOR EACH STATEMENT EXECUTE FUNCTION jz_trial_immutable();

@@ -37,13 +37,24 @@ export function detectSensitiveInput(text){
   return {blocked:reasons.length>0,reasons};
 }
 
-function stateEvidence(text){
-  const s=String(text||"");
-  for(const [abbr,name] of Object.entries(US_STATES)){
-    if(new RegExp(`\\b${abbr}\\b`).test(s.toUpperCase()))return {abbr,name,source:"abbr"};
-    if(new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}\\b`,`i`).test(s))return {abbr,name,source:"name"};
-  }
+// Prefer longer full names (West Virginia before Virginia) and preserve explicit
+// lowercase state codes only where the source establishes a state field.
+const STATE_NAMES=Object.entries(US_STATES).sort((a,b)=>b[1].length-a[1].length);
+const STATE_PATTERNS=STATE_NAMES.map(([abbr,name])=>({abbr,name,re:new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}\\b`,"i")}));
+function stateEvidence(text,{explicit=false}={}){
+  const s=String(text||"").trim();
+  if(explicit&&US_STATES[s.toUpperCase()])return {abbr:s.toUpperCase(),name:US_STATES[s.toUpperCase()],source:"field"};
+  for(const {abbr,name,re} of STATE_PATTERNS)if(re.test(s))return {abbr,name,source:"name"};
+  for(const m of s.matchAll(/\b[A-Z]{2}\b/g))if(US_STATES[m[0]])return {abbr:m[0],name:US_STATES[m[0]],source:"abbr"};
   return null;
+}
+function standaloneState(text){
+  const s=String(text||"").trim(),abbr=STATE_NAME_TO_ABBR.get(s.toLowerCase())||(US_STATES[s]&&s);
+  return abbr?{abbr,name:US_STATES[abbr],source:"standalone"}:null;
+}
+function standaloneCountry(text){
+  const s=String(text||"").trim();
+  return FOREIGN_NAMES.includes(s.toLowerCase())?{code:null,label:s.toLowerCase()}:FOREIGN_CODES.has(s)&&!US_STATES[s]?{code:s,label:s}:null;
 }
 function foreignEvidence(text){
   const s=String(text||"");const up=s.toUpperCase();
@@ -105,12 +116,31 @@ function shortZipAllowed(state,padded){
   }
 }
 function contextWindow(lines,index,radius=2){return lines.slice(Math.max(0,index-radius),Math.min(lines.length,index+radius+1)).join(" ").trim()}
-function sourceFieldAt(line,index){
-  // A pipe, tab or semicolon separates unrelated source fields.
-  // Do not let a ZIP label in one field justify a ref/tracking ID in another.
-  const start=Math.max(line.lastIndexOf("|",index),line.lastIndexOf(";",index),line.lastIndexOf("\t",index))+1;
-  const boundaries=[line.indexOf("|",index),line.indexOf(";",index),line.indexOf("\t",index)].filter(pos=>pos>=0);
-  return line.slice(start,boundaries.length?Math.min(...boundaries):line.length);
+function buildTokenContext(line,zipCell,standaloneZipLabel=false){
+  // Pre-index field boundaries and labels once, avoiding per-token full-line scans.
+  const breaks=[...line.matchAll(/[|;\t]|,(?!\d)/g)].map(m=>m.index);
+  const fields=[];let start=0;
+  for(const end of [...breaks,line.length]){
+    const text=line.slice(start,end);
+    const labels=[...text.matchAll(new RegExp(`${ZIP_LABEL_RE.source}|${NEGATIVE_LABEL_RE.source}`,"gi"))].map(m=>({at:start+m.index,zip:ZIP_LABEL_RE.test(m[0])}));
+    fields.push({end,labels,negative:NEGATIVE_LABEL_RE.test(text)&&!ZIP_LABEL_RE.test(text)});start=end+1;
+  }
+  const upperBound=(items,index,key)=>{let lo=0,hi=items.length;while(lo<hi){const mid=(lo+hi)>>>1;if(key(items[mid])<index)lo=mid+1;else hi=mid}return lo};
+  return index=>{
+    const field=fields[upperBound(fields,index,x=>x.end)]??fields.at(-1);
+    const last=field.labels[upperBound(field.labels,index,x=>x.at)-1];
+    const negative=zipCell===null&&Boolean(last?!last.zip:field.negative);
+    return {explicit:zipCell!==null||Boolean(last?.zip)||(!negative&&standaloneZipLabel),negative};
+  };
+}
+function noiseSpans(line){
+  // Mark complete phone, date, monetary and decimal/percentage tokens before ZIP matching.
+  const patterns=[
+    /(?<!\d)(?:\+?1[ .-]?)?(?:\(\d{3}\)[ .-]?|\d{3}[ .-])\d{3}[ .-]\d{4}(?!\d)/g,
+    /(?<!\d)(?:\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}\/\d{4})(?!\d)/g,
+    /[$€£]\s*\d+(?:,\d{3})*(?:\.\d+)?|(?<![\d.,])\d+(?:,\d{3})*(?:\.\d+)?\s*[$€£%]|(?<![\d.,])\d+(?:,\d{3})*\.\d+(?!\d)/g
+  ];
+  return patterns.flatMap(re=>[...line.matchAll(re)].map(m=>[m.index,m.index+m[0].length]));
 }
 function reasonItem(token,line,raw,reason,extra={}){return {token,line,raw,reason,...extra}}
 
@@ -133,19 +163,26 @@ export function extractZipCandidates(text){
     const rowCells=schema&&idx>schema.lineIndex&&raw.includes(schema.delimiter)?splitDelimited(raw,schema.delimiter):null;
     const zipCell=rowCells?(rowCells[schema.zipIndex]??""):null;
     const lineNo=idx+1;const line=(zipCell??raw).trim();if(!line)return;
-    const consumed=[];
+    // Standalone preceding state/country/ZIP labels are bounded context; a prior
+    // address or ZIP-bearing record is never allowed to lend its geography.
+    const previous=idx>0?lines[idx-1].trim():"";
+    const standaloneZipLabel=!rowCells&&/^(?:zip(?:\s*code)?|postal\s*code)\s*:?$/i.test(previous);
+    const tokenContext=buildTokenContext(line,zipCell,standaloneZipLabel);
+    const consumed=noiseSpans(line);
+    for(const [start,end] of consumed)ignored.push(reasonItem(line.slice(start,end),lineNo,raw,"Phone, date, currency, decimal or percentage token excluded.",{kind:"NUMERIC_NOISE"}));
+    const overlaps=(start,end)=>consumed.some(([a,b])=>start<b&&end>a);
     // An explicit ZIP column owns extraction; adjacent records and numeric
     // columns must not supply geography or state evidence for this record.
     const context=rowCells?raw:contextWindow(lines,idx,2);
-    const state=stateEvidence(raw)||(!rowCells?stateEvidence(context):null);
-    const foreign=foreignEvidence(raw)||(!rowCells?foreignEvidence(context):null);
-    const explicitZip=Boolean(rowCells)||ZIP_LABEL_RE.test(context);
+    const stateIndex=rowCells?schema.headers.findIndex(h=>/^(?:state|state\s*code|state\s*abbreviation|province)$/i.test(h)):-1;
+    const state=stateIndex>=0?stateEvidence(rowCells[stateIndex],{explicit:true}):stateEvidence(raw)||(!rowCells?standaloneState(previous):null);
+    const foreign=foreignEvidence(raw)||(!rowCells?standaloneCountry(previous):null);
     const urlish=URLISH_RE.test(line);const copyright=COPYRIGHT_RE.test(line);
 
     // 5+5 ranges first. Never expand here.
     RANGE_RE.lastIndex=0;let m;
     while((m=RANGE_RE.exec(line))){
-      const start=m.index,end=m.index+m[0].length;consumed.push([start,end]);
+      const start=m.index,end=m.index+m[0].length;if(overlaps(start,end))continue;consumed.push([start,end]);
       const obj={token:m[0],rawRange:m[0],startZip:m[1],endZip:m[2],line:lineNo,raw,rangeStatus:"RANGE_FORMAT",expandedZipCount:0,reason:"ZIP range detected; not expanded automatically."};
       ranges.push(obj);review.push(reasonItem(m[0],lineNo,raw,obj.reason,{kind:"RANGE",startZip:m[1],endZip:m[2]}));
     }
@@ -153,16 +190,20 @@ export function extractZipCandidates(text){
     // Foreign 5+3 postal before ZIP+4 / ZIP5.
     FOREIGN_5_3_RE.lastIndex=0;
     while((m=FOREIGN_5_3_RE.exec(line))){
-      const start=m.index,end=m.index+m[0].length;consumed.push([start,end]);
+      const start=m.index,end=m.index+m[0].length;if(overlaps(start,end))continue;consumed.push([start,end]);
       nonUs.push(reasonItem(m[0],lineNo,raw,"Foreign-style 5+3 postal token; excluded from U.S. ZIP ranking.",{kind:"NON_US_POSTAL"}));
     }
 
     ZIP4_RE.lastIndex=0;
     while((m=ZIP4_RE.exec(line))){
-      const start=m.index,end=m.index+m[0].length;if(consumed.some(([a,b])=>start>=a&&end<=b))continue;consumed.push([start,end]);
+      const start=m.index,end=m.index+m[0].length;if(overlaps(start,end))continue;consumed.push([start,end]);
       const before=line[start-1]||"",after=line[end]||"";
       if(/[A-Za-z]/.test(before)||/[A-Za-z]/.test(after)){review.push(reasonItem(m[0],lineNo,raw,"ZIP+4 touches letters; review before lookup.",{kind:"ZIP4"}));continue}
-      if(foreign&&!state&&!explicitZip){review.push(reasonItem(m[0],lineNo,raw,"ZIP+4 shape appears inside foreign-only context; review before U.S. lookup.",{kind:"ZIP4",warningCodes:["FOREIGN_CONTEXT"]}));continue}
+      if(m[1]==="00000"){invalid.push(reasonItem(m[0],lineNo,raw,"Placeholder ZIP; never ranking eligible.",{kind:"PLACEHOLDER"}));continue}
+      const token=tokenContext(start);
+      if(token.negative){ignored.push(reasonItem(m[0],lineNo,raw,"ZIP+4-shaped token under a non-geographic label.",{kind:"NEGATIVE_LABEL"}));continue}
+      if((urlish||copyright)&&!token.explicit&&!state){review.push(reasonItem(m[0],lineNo,raw,"ZIP+4-shaped token lacks geographic context.",{kind:"ZIP4"}));continue}
+      if(foreign&&!state&&!token.explicit){review.push(reasonItem(m[0],lineNo,raw,"ZIP+4 shape appears inside foreign-only context; review before U.S. lookup.",{kind:"ZIP4",warningCodes:["FOREIGN_CONTEXT"]}));continue}
       addOccurrence(m[1],lineNo,raw,m[0],{formatStatus:"VALID_ZIP4_FORMAT",sourceContext:context,sourceState:state?.abbr||null,sourceCountry:foreign?.label||"US",contextStatus:foreign&&state?"CONFLICT":state?"AGREES":"UNKNOWN",warningCodes:foreign&&state?["SOURCE_COUNTRY_CONFLICT"]:[]});
       occurrences.at(-1).plus4=m[2];
     }
@@ -173,33 +214,36 @@ export function extractZipCandidates(text){
 
     ZIP5_RE.lastIndex=0;
     while((m=ZIP5_RE.exec(line))){
-      const start=m.index,end=start+5,zip=m[1];if(consumed.some(([a,b])=>start>=a&&end<=b))continue;
+      const start=m.index,end=start+5,zip=m[1];if(overlaps(start,end))continue;
       const before=line[start-1]||"",after=line[end]||"";
       if(/\d/.test(before)||/\d/.test(after)){ignored.push(reasonItem(zip,lineNo,raw,"Embedded in a longer numeric identifier.",{kind:"LONG_NUMBER"}));continue}
       if(/[A-Za-z]/.test(before)||/[A-Za-z]/.test(after)){review.push(reasonItem(zip,lineNo,raw,"Digits touch letters; review before lookup.",{kind:"ATTACHED_TEXT"}));continue}
       if(after==="%"||before==="$"||after==="$" ){ignored.push(reasonItem(zip,lineNo,raw,"Numeric value is currency/percentage-like, not ZIP geography.",{kind:"NUMERIC_NOISE"}));continue}
       if(zip==="00000"){invalid.push(reasonItem(zip,lineNo,raw,"Placeholder ZIP; never ranking eligible.",{kind:"PLACEHOLDER"}));continue}
-      const field=sourceFieldAt(line,start);
-      if(NEGATIVE_LABEL_RE.test(field)&&!ZIP_LABEL_RE.test(field)&&zipCell!==zip){ignored.push(reasonItem(zip,lineNo,raw,"Five digits appear under a non-geographic label.",{kind:"NEGATIVE_LABEL"}));continue}
-      if(urlish&&!explicitZip&&!state){review.push(reasonItem(zip,lineNo,raw,"Five digits appear in a URL/path; geography meaning is not established.",{kind:"URL_CONTEXT"}));continue}
-      if(copyright&&!explicitZip&&!state){review.push(reasonItem(zip,lineNo,raw,"Five digits appear next to copyright text; shape alone does not confirm a ZIP.",{kind:"COPYRIGHT_CONTEXT"}));continue}
-      if(foreign&&!state&&!explicitZip&&zipCell!==zip){review.push(reasonItem(zip,lineNo,raw,"Five digits appear in foreign-only context; U.S. ZIP meaning needs independent support.",{kind:"FOREIGN_CONTEXT"}));continue}
+      const field=tokenContext(start);
+      if(field.negative){ignored.push(reasonItem(zip,lineNo,raw,"Five digits appear under a non-geographic label.",{kind:"NEGATIVE_LABEL"}));continue}
+      if(urlish&&!field.explicit&&!state){review.push(reasonItem(zip,lineNo,raw,"Five digits appear in a URL/path; geography meaning is not established.",{kind:"URL_CONTEXT"}));continue}
+      if(copyright&&!field.explicit&&!state){review.push(reasonItem(zip,lineNo,raw,"Five digits appear next to copyright text; shape alone does not confirm a ZIP.",{kind:"COPYRIGHT_CONTEXT"}));continue}
+      if(foreign&&!state&&!field.explicit){review.push(reasonItem(zip,lineNo,raw,"Five digits appear in foreign-only context; U.S. ZIP meaning needs independent support.",{kind:"FOREIGN_CONTEXT"}));continue}
       const warningCodes=[];let contextStatus="UNKNOWN";
       if(foreign&&state){warningCodes.push("SOURCE_COUNTRY_CONFLICT");contextStatus="CONFLICT"}
       else if(state){contextStatus="AGREES"}
-      addOccurrence(zip,lineNo,raw,zip,{sourceContext:context,sourceState:state?.abbr||null,sourceCountry:foreign?.label||null,contextStatus,warningCodes,classification:(explicitZip||state||zipCell===zip)?"CONFIRMED":"LIKELY"});
+      addOccurrence(zip,lineNo,raw,zip,{sourceContext:context,sourceState:state?.abbr||null,sourceCountry:foreign?.label||null,contextStatus,warningCodes,classification:(field.explicit||state)?"CONFIRMED":"LIKELY"});
     }
 
     // Context-aware 3/4 digit normalization: only explicit ZIP field + state evidence.
     SHORT_ZIP_RE.lastIndex=0;
     while((m=SHORT_ZIP_RE.exec(line))){
-      const start=m.index,end=start+m[1].length;if(consumed.some(([a,b])=>start>=a&&end<=b))continue;
+      const start=m.index,end=start+m[1].length;if(overlaps(start,end))continue;
       const token=m[1];
       if(/\d/.test(line[start-1]||"")||/\d/.test(line[end]||""))continue;
       // A date's year or the final four digits of a phone number are not short ZIPs.
       if(/(?:\d{1,2}[-/]\d{1,2}[-/]|\d{3}[-.\s]\d{3}[-.\s])$/.test(line.slice(0,start)))continue;
       if(/%/.test(line.slice(Math.max(0,start-1),Math.min(line.length,end+1))))continue;
-      if(!state||!explicitZip){
+      const field=tokenContext(start);
+      if(field.negative)continue;
+      if(/[A-Za-z]/.test(line[start-1]||"")||/[A-Za-z]/.test(line[end]||""))continue;
+      if(!state||!field.explicit){
         if(token.length===4&&!/\//.test(line))review.push(reasonItem(token,lineNo,raw,"Short numeric token is not silently padded without explicit ZIP + state context.",{kind:"SHORT_ZIP"}));
         continue;
       }
@@ -215,7 +259,9 @@ export function extractZipCandidates(text){
     if(!byZip.has(occ.zip))byZip.set(occ.zip,{zip:occ.zip,line:occ.line,raw:occ.raw,original:occ.original,occurrences:0,lines:[],occurrenceIds:[],originalRepresentations:[],sourceContexts:[],sourceStates:[],sourceCountries:[],warnings:[],status:"ready",classification:occ.classification,formatStatus:occ.formatStatus,contextStatus:occ.contextStatus});
     const u=byZip.get(occ.zip);u.occurrences++;u.lines.push(occ.line);u.occurrenceIds.push(occ.occurrenceId);u.originalRepresentations.push(occ.original);if(occ.sourceContext)u.sourceContexts.push(occ.sourceContext);if(occ.sourceState)u.sourceStates.push(occ.sourceState);if(occ.sourceCountry)u.sourceCountries.push(occ.sourceCountry);u.warnings.push(...occ.warningCodes);if(occ.contextStatus==="CONFLICT")u.contextStatus="CONFLICT";if(occ.normalization)u.normalization=occ.normalization;
   }
-  const ready=[...byZip.values()].map(u=>({...u,lines:[...new Set(u.lines)],occurrenceIds:[...new Set(u.occurrenceIds)],originalRepresentations:[...new Set(u.originalRepresentations)],sourceStates:[...new Set(u.sourceStates)],sourceCountries:[...new Set(u.sourceCountries)],warnings:[...new Set(u.warnings)]}));
+  const ready=[...byZip.values()].map(u=>{
+    if(new Set(u.sourceStates).size>1){u.contextStatus="CONFLICT";u.warnings.push("SOURCE_STATE_CONFLICT")}
+    return {...u,lines:[...new Set(u.lines)],occurrenceIds:[...new Set(u.occurrenceIds)],originalRepresentations:[...new Set(u.originalRepresentations)],sourceStates:[...new Set(u.sourceStates)],sourceCountries:[...new Set(u.sourceCountries)],warnings:[...new Set(u.warnings)]};});
 
   return {
     rawInput,lineCount:lines.length,detectedStructures:structures,headerSchema:schema,

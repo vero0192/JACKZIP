@@ -1,0 +1,14 @@
+{
+  "name": "jackzip-production-adapters",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "pg": "8.23.1",
+    "argon2": "0.45.2",
+    "openid-client": "6.9.1"
+  }
+}
