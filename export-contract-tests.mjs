@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {makeCsv,makeTxt} from './export.js';
+import {makeCsv,makeTxt,makeCopy,selectExportRows} from './export.js';
 const rows=[{zip:'03076',rank:1,estimate:142000,moe:8000,occurrenceCount:2,zcta:'03076',sourceLines:[1,4],contextStatus:'AGREES',lookupStatus:'SUCCESS'},{zip:'10001',rank:null,estimate:null,moe:null,sourceLines:[2],acsStatus:'NO_VALUE',lookupStatus:'SUCCESS',resolvedPlaceLabel:'=CMD()'}];
 const meta={year:'2024'};
 const csv=makeCsv(rows,meta),txt=makeTxt(rows,meta);
@@ -11,3 +11,13 @@ assert.ok(txt.includes('MOE: $8,000'));
 assert.ok(txt.includes('ACS: NO_VALUE'));
 assert.ok(txt.includes('Source lines: 1, 4'));
 console.log('Export contract: PASS (leading zeros, missing values, statuses, MOE, formula safety, lineage)');
+
+const ranked=rows[0],unranked={...rows[1],rankingEligible:false,acsStatus:'SUPPRESSED_OR_SPECIAL'},other={...ranked,zip:'00501',rank:2,rankingEligible:true};ranked.rankingEligible=true;
+const canonical=[ranked,unranked,other];
+assert.deepEqual(selectExportRows([ranked],[ranked,other],canonical,'visible'),[ranked]);
+assert.deepEqual(selectExportRows([ranked],[ranked,other],canonical,'selection-review'),[ranked,unranked]);
+assert.deepEqual(selectExportRows([ranked],[ranked,other],canonical,'all'),[ranked,other,unranked]);
+assert.deepEqual(selectExportRows([ranked],[ranked,other],canonical,'unexpected'),[]);
+assert.match(makeCopy([ranked,unranked]),/--  10001  Unavailable.*SUPPRESSED_OR_SPECIAL.*Source lines: 2/);
+assert.match(makeCsv([unranked],meta),/SUPPRESSED_OR_SPECIAL/);
+assert.match(makeTxt([unranked],meta),/SUPPRESSED_OR_SPECIAL/);

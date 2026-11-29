@@ -12,3 +12,13 @@ export function makeTxt(rows,meta){
 }
 export function downloadText(text,filename,type="text/plain"){const blob=new Blob([text],{type:`${type};charset=utf-8`});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),750)}
 export function formatMoney(n){return Number.isFinite(n)?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(n):"Unavailable"}
+
+// Visible means the full filtered ranking, not only the current page.
+export function selectExportRows(visible,ranked,canonical,scope="selection-review") {
+ const unranked=canonical.filter(r=>!r.rankingEligible);
+ if(scope==="visible")return [...visible];
+ if(scope==="all")return [...ranked,...unranked];
+ if(scope==="selection-review")return [...visible,...unranked];
+ return [];
+}
+export function makeCopy(rows){return rows.map(r=>`${r.rank==null?"--":String(r.rank).padStart(2,"0")}  ${r.zip}  ${formatMoney(r.estimate)}  ${exportLocationLabel(r)}  | ACS: ${r.acsStatus||"UNKNOWN"} | Source lines: ${(r.sourceLines||[]).join(", ")||"—"}`).join("\n")}

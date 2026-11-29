@@ -5,13 +5,14 @@ assert.equal(PINNED_ACS_YEAR,"2024");
 assert.equal(new CensusError("x").name,"CensusError");
 const originalFetch=globalThis.fetch;
 try{
-  for(const value of [null,undefined,"",-666666666,125000]){
+  for(const value of [null,undefined,"",-666666666,"-999999999",-42,0,125000]){
     globalThis.fetch=async()=>({ok:true,json:async()=>({release:{id:PINNED_ACS_RELEASE},data:{"86000US03076":{B19013:{estimate:{B19013001:value},error:{B19013001:null}}}}})});
     const result=await fetchIncomeRows({zips:["03076"]});
     const row=result.map.get("03076");
-    assert.equal(row.estimate,value===125000?125000:null,"Missing or special ACS value must never become zero");
+    assert.equal(row.estimate,value===125000||value===0?value:null,"Missing or special ACS value must never become zero");
     assert.equal(row.moe,null,"Missing MOE must stay missing");
-    assert.equal(row.available,value===125000);
+    assert.equal(row.available,value===125000||value===0);
+    assert.equal(row.acsStatus,value===125000||value===0?"AVAILABLE":value===-666666666||value==="-999999999"?"SUPPRESSED_OR_SPECIAL":"NO_VALUE");
   }
   globalThis.fetch=async()=>{throw new Error("offline")};
   const offline=await fetchIncomeRows({zips:["03076"]});

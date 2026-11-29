@@ -40,9 +40,11 @@ function parseBatch(payload,batch){
     const numeric=value=>typeof value==="number"?value:typeof value==="string"&&value.trim()!==""?Number(value):NaN;
     const estimate=numeric(table?.estimate?.[COLUMN]);const moe=numeric(table?.error?.[COLUMN]);
     const usable=Number.isFinite(estimate)&&estimate>=0;
+    // Relay may normalize Census sentinel values to null; never infer suppression from null.
+    const acsStatus=usable?"AVAILABLE":[-222222222,-333333333,-555555555,-666666666,-888888888,-999999999].includes(estimate)?"SUPPRESSED_OR_SPECIAL":"NO_VALUE";
     const rawName=String(payload.geography?.[geoid]?.name||"").trim();
     const geography=rawName&&rawName!==zip?rawName:`ZCTA ${zip}`;
-    map.set(zip,{zip,geography,estimate:usable?estimate:null,moe:Number.isFinite(moe)&&moe>=0?moe:null,available:usable,
+    map.set(zip,{zip,geography,estimate:usable?estimate:null,moe:Number.isFinite(moe)&&moe>=0?moe:null,available:usable,acsStatus,
       releaseYear:PINNED_ACS_YEAR,releaseName:"2024 ACS 5-Year",releaseId:PINNED_ACS_RELEASE,
       source:"U.S. Census Bureau 2024 ACS 5-Year via Census Reporter relay",sourceMode:"PINNED_RELAY",
       table:TABLE,variable:"B19013_001E",moeVariable:"B19013_001M"});

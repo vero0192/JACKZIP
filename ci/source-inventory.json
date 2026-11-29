@@ -84,8 +84,8 @@
     },
     {
       "path": "app.js",
-      "sha256": "20ebcf2b4c714ed657994a5a628eececbf6c49d1230ce3f0d732cf26ee76355c",
-      "bytes": 47714
+      "sha256": "13763619c1c7301942e0c18bb40aa57aae33be5467c1c92bf6b5db9c31c41fc5",
+      "bytes": 48057
     },
     {
       "path": "apple-touch-icon.png",
@@ -209,13 +209,13 @@
     },
     {
       "path": "census-tests.mjs",
-      "sha256": "0c2f1e0d128e2bdc95de40f80e4d543ddc486479425a5d792d3118d8062a406e",
-      "bytes": 2415
+      "sha256": "6a6aed53a7168d4222d8413fa77c529724ca6d30108007826a1190a601095333",
+      "bytes": 2602
     },
     {
       "path": "census.js",
-      "sha256": "dfbbc77150eb60e93312cf1c19a7a2c220c07732599a71531ea2b09074e9e2ff",
-      "bytes": 5456
+      "sha256": "c6e251330c2db06f3c1f43c2f09c0f690fdbeef1a1fc54228cf461538fd4b38a",
+      "bytes": 5722
     },
     {
       "path": "cert-tests/browser-cert.py",
@@ -309,8 +309,8 @@
     },
     {
       "path": "docs/KNOWN_LIMITATIONS.md",
-      "sha256": "835d06c3b4432a10d6f8c31b7ef54870bae186e1087dba445ca575bbeb5d25a2",
-      "bytes": 1693
+      "sha256": "d134fc8db25360209b7b5da4023caa78d2256e7336abdfd19ee1b916e1f2ee5f",
+      "bytes": 2047
     },
     {
       "path": "docs/MOTION.md",
@@ -369,13 +369,13 @@
     },
     {
       "path": "export-contract-tests.mjs",
-      "sha256": "211ecadbd8fbfaa2c5cc3f661f5a8abe896aca7c44e00ee9d33c8dc7b52e0bdc",
-      "bytes": 870
+      "sha256": "3b0ff8c16cd657efafdaac24f6817674adeff16c7e22f51df2a58e6047b78db1",
+      "bytes": 1746
     },
     {
       "path": "export.js",
-      "sha256": "a53b608f6ce7f0e1d90f1d451804ccfa119f1be47a9e520a05b03bc61284e4d2",
-      "bytes": 2710
+      "sha256": "227a7a158511e1db8b9ae0b31e7bb31346238686905af76a3ed090112ff2444b",
+      "bytes": 3369
     },
     {
       "path": "favicon.svg",
@@ -409,8 +409,8 @@
     },
     {
       "path": "index.html",
-      "sha256": "03bc43c7ff51d7966a49e0edda45e2830ee347fd9f4ac610e0cc0a10235f1196",
-      "bytes": 16808
+      "sha256": "4e57a60e81513c4e66a3d4f28b61b0de594df29ffb4dde94bafc6ac3637c0535",
+      "bytes": 17096
     },
     {
       "path": "integration-tests/access-client.test.mjs",
@@ -529,8 +529,8 @@
     },
     {
       "path": "release.css",
-      "sha256": "335213ae3962f89fcbd00dbd284fba8870e97bba3fc71045a7ca32fb466d68f7",
-      "bytes": 12699
+      "sha256": "a60db73c5f2d66f8e157cddb01981070a28eb90c9f8b3947d9c5ee956a2453b0",
+      "bytes": 13055
     },
     {
       "path": "request-tests.mjs",
@@ -574,8 +574,8 @@
     },
     {
       "path": "server/census-adapter.mjs",
-      "sha256": "9704c509e0393f73d71fb4d6c112e8d18c595d83332ec2c443463c4e7d0f5a7b",
-      "bytes": 5582
+      "sha256": "828f7ef8a219d402f91556481950e78b5bb52d6531e524886ec8211a510965b9",
+      "bytes": 5848
     },
     {
       "path": "server/https-adapter.mjs",
@@ -614,8 +614,8 @@
     },
     {
       "path": "server/production/README-LOCAL.md",
-      "sha256": "235f7d72cc648ebef485dafc883d62ee1cb3b4471fa5397c1206a2c7b9884bd0",
-      "bytes": 6415
+      "sha256": "89101a415ec5e5ac1411e005c592bad57e6e74f7072e49532adf3f893d94d30b",
+      "bytes": 8023
     },
     {
       "path": "server/production/argon2.mjs",
@@ -634,8 +634,8 @@
     },
     {
       "path": "server/production/import-ledger.mjs",
-      "sha256": "78de2e842c54fb7d54b5f7f648a7e442137d350a5f3bb782e7deb12278b79526",
-      "bytes": 2333
+      "sha256": "1d834aff64f5436591a8d2bbe5f9aabb39c0b52b2354f040de138e19c7dca575",
+      "bytes": 5800
     },
     {
       "path": "server/production/main.mjs",
@@ -724,18 +724,18 @@
     },
     {
       "path": "tests-production/local.test.mjs",
-      "sha256": "360250dae3f32d7759e7a5d9445bbbd1ca10dd54840d2cc566b930ecd522998f",
-      "bytes": 19462
+      "sha256": "e32d237dbd5c0edd229ecba2af672d861d41543b8cf2f919f9023f7fdf52ad9c",
+      "bytes": 22479
     },
     {
       "path": "tests-production/native-browser.py",
-      "sha256": "d64bec31055ebef745e6729939a9c848093bd38223215204aad3c95f12a80eb1",
-      "bytes": 3533
+      "sha256": "e7e7232e96cc0239d0a6f0a1a794a693a7e6b13367d3fd4934bf62c510b5b2fc",
+      "bytes": 4814
     },
     {
       "path": "tests-production/native-server.mjs",
-      "sha256": "c8c8cda323c963ede91d0ca4e4fdbf1cf31f951d6884b8d0f9d1a1ac01b0925a",
-      "bytes": 2113
+      "sha256": "8660546e270db9a77259c24c83876136f5a0d2bbf6a3a7ff73154e9561ff78bc",
+      "bytes": 2502
     },
     {
       "path": "visual-tests/browser-visual.py",
