@@ -16,7 +16,28 @@ const JAX_AVATAR_SRC="./assets/jax/jax-avatar.svg";
 let parseState={ready:[],review:[],ignored:[],ranges:[],invalid:[],nonUs:[],occurrences:[],summary:{}};let stackObserverCleanup=()=>{};
 const state={canonicalResults:[],rankedRows:[],visibleRows:[],unresolved:[],failedZips:[],meta:null,runId:0,controller:null,lastCommand:null,busy:false,motion:true,lastFingerprint:"",sameRun:false,chartLimit:10,view:"stack"};
 
-const access=createAccess({notify:renderAccess,online:()=>navigator.onLine&&!document.hidden});const {fetchIncomeRows,fetchPostalLocations}=protectedData(access);
+const signOutNotice='jackzip-sign-out';
+let signOutChannel=null;
+try {
+ if(typeof BroadcastChannel==='function') signOutChannel=new BroadcastChannel(signOutNotice);
+} catch {
+ // Cross-tab storage events can still deliver the notice.
+}
+const access=createAccess({
+ notify:renderAccess,
+ online:()=>navigator.onLine&&!document.hidden,
+ onConfirmedSignOut:binding=>{
+  try { signOutChannel?.postMessage(binding); } catch {
+   // The storage event also reaches tabs without a working channel.
+  }
+  try {
+   localStorage.setItem(signOutNotice,binding);
+   localStorage.removeItem(signOutNotice);
+  } catch {
+   // Storage may be disabled. Focus and resume still reverify with the server.
+  }
+ },
+});const {fetchIncomeRows,fetchPostalLocations}=protectedData(access);
 let workspaceOwner=null,accessGeneration=-1,wasActive=false,preflight=false;
 const signal=$('#signalStatus'),signalTitle=$('#signalTitle'),signalDetail=$('#signalDetail');
 const motion=createMotionController({stage:els.jaxStage,stageLane:$('#stageScan'),compact:signal,compactLane:$('#signalLane'),compactNode:$('.signal-node'),result:els.resultHero,stack:els.stackOverlay,welcome:$('#accessSession'),onState:(m)=>{els.jaxStage.dataset.motionPhase=m.phase;els.jaxStage.dataset.postalSettled=String(m.postal);els.jaxStage.dataset.acsSettled=String(m.acs);els.jaxStage.dataset.acsTotal=String(m.acsTotal);const view=signalCopy(m);signal.dataset.phase=view.phase;if(signalTitle.textContent!==view.title)signalTitle.textContent=view.title;if(signalDetail.textContent!==view.detail)signalDetail.textContent=view.detail;}});
@@ -155,6 +176,14 @@ $('#accessGuestStart').addEventListener('click',()=>loginRole('GUEST'));
 $('#accessRetry').addEventListener('click',()=>access.refresh({explicit:true}));
 async function signOut(){clearWorkspace();workspaceOwner=null;await access.logout()}
 $('#accessAccount').addEventListener('click',signOut);$('#accessLogoutRetry').addEventListener('click',signOut);
+function receiveSignOut(binding){
+ if(!access.acceptTabSignOut(binding))return;
+ clearWorkspace();workspaceOwner=null;
+}
+signOutChannel?.addEventListener('message',({data})=>receiveSignOut(data));
+window.addEventListener('storage',event=>{
+ if(event.key===signOutNotice&&event.newValue) receiveSignOut(event.newValue);
+});
 function updateNetwork(){const online=navigator.onLine;$('#networkStatus').textContent=online?'NETWORK AVAILABLE':'OFFLINE — ACCESS LOCKED';if(!state.busy)els.connection.textContent=online?'READY':'OFFLINE';if(!online)access.lock('OFFLINE','OFFLINE — reconnect to verify access.');else access.refresh()}
 window.addEventListener('online',updateNetwork);window.addEventListener('offline',updateNetwork);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)access.lock('BACKGROUND','Rechecking access on return.');else access.refresh()});window.addEventListener('pagehide',()=>access.lock('BACKGROUND','Rechecking access on return.'));window.addEventListener('pageshow',()=>{if(!document.hidden)access.refresh()});window.addEventListener('focus',()=>{if(!document.hidden)access.refresh()});

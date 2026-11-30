@@ -76,3 +76,12 @@ test('Reloaded sign-out retry checks the original binding and preserves a newer 
  assert.equal(access.active(), false);
  assert.equal((await other.bootstrap()).data.role, 'VIP');
 });
+
+// A tab without an accepted session must not accept an already-revoked delayed response.
+for(const matching of [true,false]) test(`Cross-tab sign-out during initial hydration: ${matching?'matching response stays locked':'unrelated response stays authorized'}`,async()=>{
+ const binding='a'.repeat(64), other='b'.repeat(64), now=START; let release;
+ const d={state:'active',role:'ADMIN',principalId:'fixture',displayName:'Synthetic',issuedAt:now,serverNow:now,sessionExpiresAt:now+60000,capabilities:{workspace:true,enrich:true,copy:true,export:true},csrfToken:'synthetic',logoutBinding:binding};
+ const a=createAccess({online:()=>true,logoutIntent:{get:()=>false,set:()=>{}},fetcher:async()=>{await new Promise(r=>release=r);return Response.json(d)}});
+ const flight=a.refresh(); a.acceptTabSignOut(matching?binding:other); release(); await flight;
+ assert.equal(a.active(),!matching);
+});
