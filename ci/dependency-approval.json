@@ -1,7 +1,7 @@
 {
-  "status": "HOLD",
-  "lockSHA256": null,
-  "postgresImage": null,
-  "lifecycleScriptsReviewed": false,
-  "reviewReference": null
+  "status": "APPROVED_FOR_DISPOSABLE_TEST_ONLY",
+  "lockSHA256": "49729a7a6ceb554a5881f02f09cc474b4b50cfdce0df6474aa4edbc2779b9f9b",
+  "postgresImage": "docker.io/library/postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+  "lifecycleScriptsReviewed": true,
+  "reviewReference": "JACKZIP Phase D1 dependency review, 2026-11-29; GitHub artifact 15333635376; approved disposable certification only."
 }
